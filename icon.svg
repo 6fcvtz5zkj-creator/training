@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4b9bf5"/>
+      <stop offset="1" stop-color="#1c58ad"/>
+    </linearGradient>
+    <radialGradient id="body" cx="0.38" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#ffe680"/>
+      <stop offset="1" stop-color="#ffbf1f"/>
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f7fa"/>
+      <stop offset="1" stop-color="#9ea9b5"/>
+    </linearGradient>
+    <clipPath id="bodyClip"><ellipse cx="256" cy="350" rx="108" ry="100"/></clipPath>
+  </defs>
+
+  <!-- background -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="230" r="215" fill="#ffffff" opacity="0.07"/>
+  <g transform="translate(30.7 34) scale(0.88)">
+  <!-- ground shadow -->
+  <ellipse cx="256" cy="482" rx="120" ry="14" fill="#0b2c5c" opacity="0.35"/>
+
+  <!-- legs (wobbly) -->
+  <g stroke="#1b1b1b" stroke-width="30" stroke-linecap="round" fill="none">
+    <path d="M222 432 Q212 452 214 470"/>
+    <path d="M290 432 Q300 452 298 470"/>
+  </g>
+  <g stroke="#ffcf3f" stroke-width="16" stroke-linecap="round" fill="none">
+    <path d="M222 432 Q212 452 214 470"/>
+    <path d="M290 432 Q300 452 298 470"/>
+  </g>
+  <ellipse cx="204" cy="474" rx="26" ry="12" fill="#e94b3c" stroke="#1b1b1b" stroke-width="7"/>
+  <ellipse cx="308" cy="474" rx="26" ry="12" fill="#e94b3c" stroke="#1b1b1b" stroke-width="7"/>
+  <!-- shaking lines -->
+  <g stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.85" fill="none">
+    <path d="M168 452 l-14 4"/><path d="M172 470 l-16 0"/>
+    <path d="M344 452 l14 4"/><path d="M340 470 l16 0"/>
+  </g>
+
+  <!-- arms -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M168 318 Q130 250 150 168" stroke="#1b1b1b" stroke-width="36"/>
+    <path d="M344 318 Q382 250 362 168" stroke="#1b1b1b" stroke-width="36"/>
+    <path d="M168 318 Q130 250 150 168" stroke="#ffcf3f" stroke-width="22"/>
+    <path d="M344 318 Q382 250 362 168" stroke="#ffcf3f" stroke-width="22"/>
+  </g>
+  <!-- tiny bicep bumps -->
+  <path d="M140 262 q-14 -14 -4 -30" fill="none" stroke="#1b1b1b" stroke-width="6" stroke-linecap="round"/>
+  <path d="M372 262 q14 -14 4 -30" fill="none" stroke="#1b1b1b" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- body -->
+  <ellipse cx="256" cy="350" rx="108" ry="100" fill="url(#body)" stroke="#1b1b1b" stroke-width="10"/>
+  <!-- headband -->
+  <g clip-path="url(#bodyClip)">
+    <rect x="140" y="270" width="232" height="28" fill="#e94b3c"/>
+    <rect x="140" y="276" width="232" height="5" fill="#ffffff" opacity="0.5"/>
+  </g>
+  <path d="M148 270 Q256 258 364 270" fill="none" stroke="#1b1b1b" stroke-width="0"/>
+  <!-- headband knot tails -->
+  <path d="M360 282 q30 -6 44 -24 q-6 26 -36 36 z" fill="#e94b3c" stroke="#1b1b1b" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M360 290 q34 6 46 22 q-28 2 -44 -12 z" fill="#e94b3c" stroke="#1b1b1b" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- squeezed eyes > < -->
+  <g fill="none" stroke="#1b1b1b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="196,316 224,330 196,344"/>
+    <polyline points="316,316 288,330 316,344"/>
+  </g>
+  <!-- cheeks -->
+  <circle cx="186" cy="372" r="15" fill="#ff7a7a" opacity="0.55"/>
+  <circle cx="326" cy="372" r="15" fill="#ff7a7a" opacity="0.55"/>
+  <!-- gritted teeth -->
+  <rect x="222" y="362" width="68" height="34" rx="14" fill="#ffffff" stroke="#1b1b1b" stroke-width="8"/>
+  <g stroke="#1b1b1b" stroke-width="5">
+    <line x1="226" y1="379" x2="286" y2="379"/>
+    <line x1="245" y1="364" x2="245" y2="394"/>
+    <line x1="267" y1="364" x2="267" y2="394"/>
+  </g>
+
+  <!-- sweat drops -->
+  <g fill="#e8f6ff" stroke="#1b1b1b" stroke-width="5">
+    <path d="M118 300 q-16 22 0 30 q16 -8 0 -30 z"/>
+    <path d="M398 330 q-14 20 0 27 q14 -7 0 -27 z"/>
+    <path d="M178 246 q-12 17 0 23 q12 -6 0 -23 z"/>
+  </g>
+
+  <!-- bending bar -->
+  <path d="M74 176 Q256 112 438 176" fill="none" stroke="#1b1b1b" stroke-width="30" stroke-linecap="round"/>
+  <path d="M74 176 Q256 112 438 176" fill="none" stroke="url(#bar)" stroke-width="16" stroke-linecap="round"/>
+  <!-- hands -->
+  <circle cx="150" cy="158" r="22" fill="#ffcf3f" stroke="#1b1b1b" stroke-width="8"/>
+  <circle cx="362" cy="158" r="22" fill="#ffcf3f" stroke="#1b1b1b" stroke-width="8"/>
+
+  <!-- plates left -->
+  <g transform="rotate(-16 70 180)">
+    <rect x="72" y="104" width="34" height="150" rx="10" fill="#2f343c" stroke="#111" stroke-width="7"/>
+    <rect x="30" y="86" width="46" height="186" rx="12" fill="#3a404a" stroke="#111" stroke-width="7"/>
+    <rect x="38" y="96" width="10" height="160" rx="5" fill="#ffffff" opacity="0.18"/>
+  </g>
+  <!-- plates right -->
+  <g transform="rotate(16 442 180)">
+    <rect x="406" y="104" width="34" height="150" rx="10" fill="#2f343c" stroke="#111" stroke-width="7"/>
+    <rect x="436" y="86" width="46" height="186" rx="12" fill="#3a404a" stroke="#111" stroke-width="7"/>
+    <rect x="444" y="96" width="10" height="160" rx="5" fill="#ffffff" opacity="0.18"/>
+  </g>
+
+  <!-- effort stars -->
+  <g fill="#ffe680" stroke="#1b1b1b" stroke-width="4" stroke-linejoin="round">
+    <path d="M256 40 l8 18 20 2 -15 13 5 20 -18 -10 -18 10 5 -20 -15 -13 20 -2 z"/>
+  </g>
+  <g stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.9">
+    <line x1="200" y1="62" x2="214" y2="82"/>
+    <line x1="312" y1="62" x2="298" y2="82"/>
+  </g>
+  </g>
+</svg>
