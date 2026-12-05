@@ -148,6 +148,9 @@ details.howto{margin:2px 0 6px}
 details.howto[open]{background:var(--surface);}
 .sess{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
 .sess:last-child{border-bottom:0}
+.nextup{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.nextup.due{background:var(--warn-soft)} .nextup.ok{background:var(--good-soft)}
+.cal .d.planned .badge{opacity:.85} .cal .d.isnext{outline:2px dashed var(--accent);outline-offset:-2px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
 .toast.on{opacity:1}
 @media (max-width:520px){ .cal .d{min-height:50px;padding:3px} .tile .v{font-size:22px} }
@@ -180,6 +183,7 @@ details.howto[open]{background:var(--surface);}
       <div class="grow small t2" id="logPhase"></div>
     </div>
     <div id="editNote" class="small" style="margin-top:8px"></div>
+    <div id="nextUp" class="nextup"></div>
   </div>
   <div id="logList"></div>
   <div class="card">
@@ -200,17 +204,17 @@ details.howto[open]{background:var(--surface);}
       <details id="calSet"><summary>Einstellungen</summary>
         <div class="row" style="margin-top:8px">
           <label class="f">Start (Montag empfohlen) <input type="date" id="setStart"></label>
-          <div class="f" style="display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--text-2)">Trainingstage
+          <div class="f" style="display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--text-2)">Bevorzugte Trainingstage
             <div class="seg" id="setDays"></div>
           </div>
           <button class="sm" id="btnSaveSet">Übernehmen</button>
         </div>
-        <div class="small muted" style="margin-top:6px">3 Tage mit je einem Ruhetag dazwischen sind ideal (z. B. Mo/Mi/Fr oder Di/Do/Sa).</div>
+        <div class="small muted" style="margin-top:6px">3 Tage mit je einem Ruhetag dazwischen sind ideal (z. B. Mo/Mi/Fr oder Di/Do/So). Versäumst du ein Training, rutscht es automatisch auf den nächsten Tag, bis du es machst – danach geht es am nächsten bevorzugten Tag weiter, immer mit mindestens 1 Ruhetag dazwischen.</div>
       </details>
     </div>
     <div class="row small" style="margin-top:10px;gap:14px">
       <span><span class="badge bA">A</span> Einheit A</span><span><span class="badge bB">B</span> Einheit B</span>
-      <span class="st done">✓ erledigt</span><span class="st miss">✗ verpasst</span><span class="st extra">+ Zusatz</span>
+      <span class="st done">✓ absolviert</span><span class="st extra">⬚ nächstes Training</span>
     </div>
   </div>
   <div class="card"><div class="cal" id="cal"></div></div>
@@ -288,7 +292,7 @@ details.howto[open]{background:var(--surface);}
 <section id="v-plan">
   <div class="card">
     <h2>So funktioniert der Plan</h2>
-    <p class="t2" style="margin-top:0">3 Ganzkörper-Einheiten pro Woche, abwechselnd <span class="badge bA">A</span> und <span class="badge bB">B</span> (Woche 1: A-B-A, Woche 2: B-A-B …). Jede Einheit trifft alle großen Muskelgruppen: <b>Beine/Gesäß, Brust, Rücken, Schultern, Rumpf</b> – B ergänzt Arme. Dauer ca. 45–60 Minuten.</p>
+    <p class="t2" style="margin-top:0">3 Ganzkörper-Einheiten pro Woche, abwechselnd <span class="badge bA">A</span> und <span class="badge bB">B</span> (Woche 1: A-B-A, Woche 2: B-A-B …). Versäumte Einheiten werden nicht übersprungen, sondern verschieben sich – die App zeigt dir immer, welche Einheit als Nächstes dran ist. Jede Einheit trifft alle großen Muskelgruppen: <b>Beine/Gesäß, Brust, Rücken, Schultern, Rumpf</b> – B ergänzt Arme. Dauer ca. 45–60 Minuten.</p>
     <h3>Progression: „Doppelte Progression“</h3>
     <p class="t2" style="margin-top:0">Bleib im Wiederholungsbereich der aktuellen Phase. Schaffst du in <b>allen Sätzen</b> das obere Ende (z. B. 3 × 15), nimm beim nächsten Mal das nächstschwerere Gewicht (+1–2 kg pro Hantel) und arbeite dich wieder hoch. Die App zeigt dir beim Eintragen automatisch an, wann es so weit ist.</p>
     <h3>Jede Einheit</h3>
@@ -474,8 +478,9 @@ let sessions = [];       // {id,date,wo,entries:{exId:[{r,kg}]},note}
 let mode="loading";
 const LS_KEY="kh_training_v1";
 
-function weekIndex(dateS){ // 1-based week of plan
-  const diff = Math.floor((parseD(dateS)-parseD(settings.start))/86400000);
+function planMonday(){ const d=parseD(settings.start); return addDays(d,-((d.getDay()+6)%7)); }
+function weekIndex(dateS){ // 1-based Kalenderwoche des Plans (Mo–So, wie im Kalender)
+  const diff = Math.floor((parseD(dateS)-planMonday())/86400000);
   return Math.floor(diff/7)+1;
 }
 function phaseFor(dateS){
@@ -487,11 +492,25 @@ function target(exId, dateS){
   const p=phaseFor(dateS), t=EX[exId].type;
   return t==="time"?p.time:(t==="acc"?p.acc:p.main);
 }
-function planDays(){ // [{date, wo, week}]
-  const out=[]; const s=parseD(settings.start); let k=0;
-  const days=[...settings.days].sort((a,b)=>DAYORDER.indexOf(a)-DAYORDER.indexOf(b));
-  for(let i=0;i<84;i++){ const d=addDays(s,i); if(days.includes(d.getDay())){ out.push({date:ymd(d), wo:k%2===0?"A":"B", week:Math.floor(i/7)+1}); k++; } }
-  return out;
+const addD=(s,n)=>ymd(addDays(parseD(s),n));
+const otherWo=w=>w==="A"?"B":"A";
+function prefDayOnOrAfter(ds){ let d=parseD(ds); for(let i=0;i<7;i++){ if(settings.days.includes(d.getDay())) return ymd(d); d=addDays(d,1); } return ds; }
+/* Dynamische Planung: Vergangenheit = nur absolvierte Trainings.
+   Nächstes Training = Gegenstück zum letzten absolvierten (A↔B), frühestens 2 Tage danach (1 Ruhetag)
+   am nächsten bevorzugten Wochentag. Wird es versäumt, rutscht es Tag für Tag weiter (heute fällig),
+   bis es gemacht wird. Alle folgenden Trainings werden daraus neu berechnet. */
+function schedule(){
+  const t=todayS(), end=ymd(addDays(planMonday(),83));
+  const past=sorted().filter(x=>x.date<=t), last=past[past.length-1];
+  let wo = last? otherWo(last.wo) : "A";
+  let earliest = last? addD(last.date,2) : settings.start;
+  if(earliest<settings.start) earliest=settings.start;
+  let d=prefDayOnOrAfter(earliest), dueSince=null;
+  if(d<t){ dueSince=d; d=t; }
+  const next={date:d, wo, dueSince, trainedToday: !!(last&&last.date===t)};
+  const list=[]; let g=0;
+  while(d<=end && g++<200){ list.push({date:d,wo}); wo=otherWo(wo); d=prefDayOnOrAfter(addD(d,2)); }
+  return {next, list};
 }
 const sorted = () => [...sessions].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.created||0)-(b.created||0));
 function lastFor(exId, beforeDate, excludeId){
@@ -576,7 +595,7 @@ function localSettingsChanged(){ return false; }
 let form = { date: todayS(), wo:"A", editId:null, data:{} }; // data[exId] = [{r,kg}] strings
 
 function suggestWo(dateS){
-  const p = planDays().find(x=>x.date===dateS); if(p) return p.wo;
+  const p = schedule().list.find(x=>x.date===dateS); if(p) return p.wo;
   const s = sorted().filter(x=>x.date<dateS); return s.length? (s[s.length-1].wo==="A"?"B":"A") : "A";
 }
 function newForm(dateS, wo){
@@ -627,6 +646,7 @@ function renderLog(){
     </div>`;
   }).join("");
   $("#logList").innerHTML=html;
+  renderNext();
 }
 $("#logList").addEventListener("input",e=>{ const t=e.target; if(!t.dataset.ex) return; form.data[t.dataset.ex][+t.dataset.i][t.dataset.f]=t.value; });
 $("#logList").addEventListener("click",e=>{
@@ -654,39 +674,53 @@ $("#btnSave").onclick=async()=>{
 };
 
 /* ===================== Kalender ===================== */
+function nextText(n){
+  const t=todayS();
+  if(n.trainedToday) return `Heute erledigt ✓ · Nächstes: <span class="badge b${n.wo}">${n.wo}</span> ${fmtD(n.date)}`;
+  if(n.date===t) return `Heute dran: <span class="badge b${n.wo}">${n.wo}</span> Einheit ${n.wo}${n.dueSince?` <span class="small">(fällig seit ${fmtD(n.dueSince)})</span>`:""}`;
+  return `Heute Ruhetag 😴 · Nächstes: <span class="badge b${n.wo}">${n.wo}</span> Einheit ${n.wo} am ${fmtD(n.date)}`;
+}
+function renderNext(){
+  const el=$("#nextUp"); if(!el) return;
+  const n=schedule().next, t=todayS();
+  el.className="nextup"+(n.trainedToday?" ok":(n.date===t&&n.dueSince?" due":""));
+  const showBtn = !n.trainedToday && n.date===t && !(form.date===t && form.wo===n.wo);
+  el.innerHTML=`<span>${nextText(n)}</span>${showBtn?`<button class="sm primary" id="btnGoNext">Einheit ${n.wo} eintragen</button>`:""}`;
+  const b=$("#btnGoNext"); if(b) b.onclick=()=>newForm(t,n.wo);
+}
 function renderCal(){
-  const plan=planDays(), byDate={}; plan.forEach(p=>byDate[p.date]=p);
+  const sch=schedule(), byDate={}; sch.list.forEach(p=>byDate[p.date]=p);
   const done={}; sessions.forEach(s=>{ (done[s.date]=done[s.date]||[]).push(s); });
   const t=todayS(), start=parseD(settings.start);
-  // align to Monday
   const off=(start.getDay()+6)%7, gridStart=addDays(start,-off);
   let html=["Mo","Di","Mi","Do","Fr","Sa","So"].map(d=>`<div class="dh">${d}</div>`).join("");
-  const endD=addDays(start,83);
+  const endD=addDays(gridStart,83);
   for(let wk=0; ; wk++){
     const ws=addDays(gridStart,wk*7); if(ws>endD) break;
-    const wn=weekIndex(ymd(addDays(ws,off)));
-    const ph=phaseFor(ymd(addDays(start,(Math.min(Math.max(wn,1),12)-1)*7)));
-    html+=`<div class="weeklbl">Woche ${Math.min(Math.max(wn,1),12)} · ${ph.name} · ${ph.main.sets} × ${ph.main.lo}${ph.main.lo!==ph.main.hi?"–"+ph.main.hi:""}</div>`;
+    const wn=Math.min(Math.max(weekIndex(ymd(ws)),1),12);
+    const ph=phaseFor(ymd(ws));
+    html+=`<div class="weeklbl">Woche ${wn} · ${ph.name} · ${ph.main.sets} × ${ph.main.lo}${ph.main.lo!==ph.main.hi?"–"+ph.main.hi:""}</div>`;
     for(let i=0;i<7;i++){
-      const d=addDays(ws,i), ds=ymd(d), p=byDate[ds], dn=done[ds]||[];
+      const d=addDays(ws,i), ds=ymd(d), dn=done[ds]||[];
+      const p = ds>=t && !dn.length ? byDate[ds] : null;   // Planung nur ab heute
       const inRange = d>=start && d<=endD;
-      let cls="d"+(inRange?"":" out")+(ds===t?" today":"")+(p||dn.length?" plan":"")+(dn.length?" isdone":"");
+      const isNext = p && ds===sch.next.date;
+      let cls="d"+(inRange?" plan":" out")+(ds===t?" today":"")+(dn.length?" isdone":"")+(p?" planned":"")+(isNext?" isnext":"");
       let inner=`<span class="dn">${d.getDate()}.${d.getMonth()+1}.</span>`;
-      if(p) inner+=`<span><span class="badge b${p.wo}">${p.wo}</span></span>`;
-      if(dn.length){ inner+= p? `<span class="st done">✓ ${dn.map(x=>x.wo).join("+")}</span>` : `<span class="st extra">+ ${dn.map(x=>x.wo).join("+")}</span>`; }
-      else if(p && ds<t) inner+=`<span class="st miss">✗</span>`;
+      if(dn.length) inner+=`<span>${dn.map(x=>`<span class="badge b${x.wo}">${x.wo}</span>`).join(" ")}</span><span class="st done">✓</span>`;
+      else if(p){ inner+=`<span><span class="badge b${p.wo}">${p.wo}</span></span>`; if(isNext && ds===t) inner+=`<span class="st ${sch.next.dueSince?"miss":"extra"}">${sch.next.dueSince?"fällig":"heute"}</span>`; else if(isNext) inner+=`<span class="st extra">nächstes</span>`; }
       html+=`<div class="${cls}" data-date="${ds}" data-wo="${p?p.wo:(dn[0]?dn[0].wo:"")}" title="${fmtD(ds)}">${inner}</div>`;
     }
   }
   $("#cal").innerHTML=html;
-  const past=plan.filter(p=>p.date<=t), hit=past.filter(p=>done[p.date]).length;
-  $("#calSummary").textContent=`Start ${fmtD(settings.start)} · ${plan.length} geplante Einheiten · bisher ${hit} von ${past.length} geplanten erledigt · Tippe auf einen Tag zum Eintragen`;
+  $("#calSummary").innerHTML=`${sessions.length} Trainings absolviert · ${nextText(sch.next)}`;
   // settings UI
   $("#setStart").value=settings.start;
   $("#setDays").innerHTML=DAYORDER.map(d=>`<button data-d="${d}" class="${settings.days.includes(d)?"on":""}" style="min-width:40px">${DAYN[d]}</button>`).join("");
 }
 $("#cal").addEventListener("click",e=>{
   const c=e.target.closest(".d.plan"); if(!c) return;
+  if(c.dataset.date>todayS() && !c.classList.contains("planned")){ toast("Ruhetag – an diesem Tag ist kein Training geplant"); return; }
   const ds=c.dataset.date, s=sessions.find(x=>x.date===ds);
   if(s) loadEdit(s); else newForm(ds, c.dataset.wo||undefined);
   location.hash="training";
@@ -721,8 +755,9 @@ function renderStats(){
   // tiles
   const mon=addDays(parseD(t),-((parseD(t).getDay()+6)%7));
   const thisWeek=ss.filter(s=>s.date>=ymd(mon)&&s.date<=t).length;
-  const plan=planDays(), past=plan.filter(p=>p.date<=t), doneDates=new Set(ss.map(s=>s.date));
-  const adherence = past.length? Math.round(100*past.filter(p=>doneDates.has(p.date)).length/past.length) : null;
+  const d28s=ymd(addDays(parseD(t),-27)), firstD=ss.length?ss[0].date:t;
+  const spanWeeks=Math.max(1,Math.min(4,(parseD(t)-parseD(firstD>d28s?firstD:d28s))/86400000/7 + 1/7));
+  const perWeek = ss.length? ss.filter(s=>s.date>=d28s&&s.date<=t).length/spanWeeks : null;
   const d28=ymd(addDays(parseD(t),-27)), d56=ymd(addDays(parseD(t),-55));
   const v28=ss.filter(s=>s.date>=d28).reduce((a,s)=>a+sessVolume(s),0);
   const vPrev=ss.filter(s=>s.date>=d56&&s.date<d28).reduce((a,s)=>a+sessVolume(s),0);
@@ -730,7 +765,7 @@ function renderStats(){
   $("#tiles").innerHTML=`
     <div class="tile"><div class="v">${ss.length}</div><div class="l">Einheiten gesamt</div></div>
     <div class="tile"><div class="v">${thisWeek} / ${settings.days.length}</div><div class="l">diese Woche</div></div>
-    <div class="tile"><div class="v">${adherence===null?"–":adherence+" %"}</div><div class="l">Plantreue bisher</div></div>
+    <div class="tile"><div class="v">${perWeek===null?"–":fmtN(perWeek)}</div><div class="l">Ø Trainings pro Woche</div></div>
     <div class="tile"><div class="v">${fmtN(v28/1000)} t</div><div class="l">Volumen letzte 4 Wochen${delta===null?"":` <span style="color:${delta>=0?"var(--good)":"var(--bad)"}">${delta>=0?"▲":"▼"} ${Math.abs(delta)} %</span>`}</div></div>`;
   // exercise select
   const sel=$("#exSel"), cur=sel.value||"goblet";
@@ -832,7 +867,7 @@ function renderAll(){
   if(firstRender){ firstRender=false; newForm(todayS()); }
   else if(!form.editId && !Object.values(form.data).some(a=>a.some(s=>s.r||s.kg))) { const ex=sessions.find(x=>x.date===form.date&&x.wo===form.wo); if(ex) loadEdit(ex); else { buildEmpty(); renderLog(); } }
   else renderLog();
-  renderCal(); renderHist(); renderPlan();
+  renderCal(); renderHist(); renderPlan(); renderNext();
   if($("#v-fortschritt").classList.contains("on")) renderStats();
 }
 
