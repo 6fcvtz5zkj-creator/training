@@ -1,7 +1,7 @@
 {
   "name": "Kurzhantel-Training",
   "short_name": "Training",
-  "start_url": "./index.html#training",
+  "start_url": "./index.html#heute",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f3f0",

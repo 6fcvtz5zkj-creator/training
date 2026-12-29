@@ -148,6 +148,17 @@ details.howto{margin:2px 0 6px}
 details.howto[open]{background:var(--surface);}
 .sess{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
 .sess:last-child{border-bottom:0}
+.bR{background:#17804f}.bX{background:#b42323}
+.today{border-left:0}.big{font-size:22px;font-weight:700;margin:2px 0 6px;line-height:1.2}
+.dayrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.dayrow:last-child{border-bottom:0}
+.dayrow .dd{width:78px;flex:none;color:var(--text-2);font-size:13px}
+.bar{height:10px;border-radius:5px;background:var(--surface-2);overflow:hidden;margin:4px 0 10px}.bar div{height:100%;background:var(--accent);border-radius:5px}
+.runform{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end}
+.runform input{width:100%;min-width:0}
+.cal .d.away{background:repeating-linear-gradient(135deg,var(--surface) 0 6px,var(--surface-2) 6px 12px)}.cal .d.away.isdone{background:var(--good-soft)}
+.filebtn{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer}
+.lgaway{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid var(--line);vertical-align:-3px;background:repeating-linear-gradient(135deg,var(--surface) 0 4px,var(--line) 4px 8px)}
+#tPull,#dSwap{max-width:100%}
 .nextup{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .nextup.due{background:var(--warn-soft)} .nextup.ok{background:var(--good-soft)}
 .cal .d.planned .badge{opacity:.85} .cal .d.isnext{outline:2px dashed var(--accent);outline-offset:-2px}
@@ -175,10 +186,13 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 <header><div class="hwrap">
   <h1>🏋️ Training <small id="syncState">lädt…</small></h1>
   <nav id="nav">
-    <a href="#training">Training eintragen</a>
+    <a href="#heute">Heute</a>
     <a href="#kalender">Kalender</a>
-    <a href="#fortschritt">Fortschritt</a>
-    <a href="#verlauf">Verlauf</a>
+    <a href="#laufen">Läufe</a>
+    <a href="#prognose">Prognose</a>
+    <a href="#training">Kraft eintragen</a>
+    <a href="#fortschritt">Kraft-Fortschritt</a>
+    <a href="#verlauf">Kraft-Verlauf</a>
     <a href="#plan">Plan &amp; Übungen</a>
     <a href="#backup">Backup ☁︎</a>
   </nav>
@@ -186,6 +200,47 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 
 <main>
 <div id="banner"></div>
+
+<!-- ============ HEUTE ============ -->
+<section id="v-heute">
+  <div class="card" id="todayCard"></div>
+  <div class="card"><h2 id="wkTitle">Diese Woche</h2><div id="wkBox"></div></div>
+  <div class="card"><h2>Die nächsten Tage</h2><div id="nextDays"></div></div>
+</section>
+
+<!-- ============ LÄUFE ============ -->
+<section id="v-laufen">
+  <div class="card">
+    <h2 style="margin:0">Läufe von Garmin</h2><div class="small t2" id="gState"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="btnPaste">Aus Zwischenablage einfügen</button>
+      <label><input type="file" id="gFile" accept=".json,application/json" style="display:none"><span class="filebtn">Datei auswählen…</span></label>
+    </div>
+    <div id="gMsg" class="small" style="margin-top:8px" role="status"></div>
+  </div>
+  <div class="card"><h2>Kilometer pro Planwoche</h2><div class="chartbox"><canvas id="cR" aria-label="Kilometer pro Woche, geplant und gelaufen"></canvas></div></div>
+  <div class="card"><h2>Die letzten 6 Monate</h2><div class="small t2" id="histSum"></div><div class="chartbox"><canvas id="cH" aria-label="Gelaufene Kilometer pro Woche, letzte 26 Wochen"></canvas></div></div>
+  <div class="card"><h2>Alle Läufe</h2><div id="runList"></div><button class="sm" id="btnMore" style="display:none;margin-top:10px">Alle anzeigen</button></div>
+  <div class="card"><h2>Lauf von Hand eintragen</h2>
+    <div class="runform">
+      <label class="f">Datum <input type="date" id="rDate"></label>
+      <label class="f">Kilometer <input id="rKm" inputmode="decimal" placeholder="8,1"></label>
+      <label class="f">Dauer (h:mm:ss oder Min.) <input id="rDur" placeholder="51:27"></label>
+      <label class="f">Ø Puls <input id="rHr" inputmode="numeric" placeholder="150"></label>
+      <button class="primary" id="btnRun">Speichern</button>
+    </div></div>
+</section>
+
+<!-- ============ PROGNOSE ============ -->
+<section id="v-prognose">
+  <div class="card" id="pgCard"></div>
+  <div class="tiles" id="pgTiles"></div>
+  <div class="card"><h2>Prognose im Verlauf</h2><div class="small t2">Halbmarathonzeit, wenn das Rennen am jeweiligen Tag gewesen wäre. Tiefer ist besser.</div><div class="chartbox"><canvas id="cP" aria-label="Verlauf der prognostizierten Halbmarathonzeit"></canvas></div></div>
+  <div class="card"><h2>Tempo bei Puls 145</h2><div class="small t2">Jeder Lauf auf denselben Puls umgerechnet. Steigt die Linie, läufst du bei gleicher Anstrengung schneller.</div><div class="chartbox"><canvas id="cF" aria-label="Tempo bei Puls 145 je Lauf"></canvas></div></div>
+  <div class="card small t2"><h2 style="color:var(--text)">So wird gerechnet</h2>
+    Aus Tempo und Durchschnittspuls jedes Laufs der letzten 6 Wochen schätzt die App dein Tempo beim Halbmarathon-Puls (160). Neuere und längere Läufe zählen mehr. Fehlen lange Läufe oder Wochenkilometer, gibt es einen Zeitaufschlag. Solange deine Garmin-Läufe fehlen, rechnet sie bis Ende Jänner mindestens mit deinen eigenen Angaben (längster Lauf 13 km, 20 km pro Woche). Die Prognose für den Renntag nimmt an, dass du den Plan so weiterläufst wie bisher. Es ist eine Faustrechnung: Hitze, Wind, Höhenmeter, Tagesform und ungenaue Pulsmessung können sie um mehrere Minuten verschieben. Läufe ohne Puls oder unter 3 km zählen nicht.
+  </div>
+</section>
 
 <!-- ============ TRAINING ============ -->
 <section id="v-training">
@@ -221,25 +276,24 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 <!-- ============ KALENDER ============ -->
 <section id="v-kalender">
   <div class="card">
-    <div class="row" style="justify-content:space-between">
-      <div><h2 style="margin:0">Trainingskalender – 12 Wochen</h2>
-        <div class="small t2" id="calSummary"></div></div>
-      <details id="calSet"><summary>Einstellungen</summary>
-        <div class="row" style="margin-top:8px">
-          <label class="f">Start (Montag empfohlen) <input type="date" id="setStart"></label>
-          <div class="f" style="display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--text-2)">Bevorzugte Trainingstage
-            <div class="seg" id="setDays"></div>
-          </div>
-          <button class="sm" id="btnSaveSet">Übernehmen</button>
-        </div>
-        <div class="small muted" style="margin-top:6px">3 Tage mit je einem Ruhetag dazwischen sind ideal (z. B. Mo/Mi/Fr oder Di/Do/So). Versäumst du ein Training, rutscht es automatisch auf den nächsten Tag, bis du es machst – danach geht es am nächsten bevorzugten Tag weiter, immer mit mindestens 1 Ruhetag dazwischen.</div>
-      </details>
-    </div>
+    <h2 style="margin:0">Kalender bis zum Halbmarathon</h2>
+    <div class="small t2" id="calSummary"></div>
     <div class="row small" style="margin-top:10px;gap:14px">
-      <span><span class="badge bA">A</span> Einheit A</span><span><span class="badge bB">B</span> Einheit B</span>
-      <span class="st done">✓ absolviert</span><span class="st extra">⬚ nächstes Training</span>
+      <span><span class="badge bR">km</span> Lauf</span><span><span class="badge bA">A</span> <span class="badge bB">B</span> Kraft</span>
+      <span class="st done">✓ erledigt</span><span class="st miss">fällig</span><span><span class="lgaway"></span> nicht zuhause</span>
     </div>
   </div>
+  <div class="card">
+    <h2 style="margin-bottom:4px">Nicht zuhause</h2>
+    <div class="small t2">In diesem Zeitraum wird jedes Krafttraining durch einen kurzen, lockeren Lauf ersetzt.</div>
+    <div class="row" style="margin-top:10px;align-items:flex-end">
+      <label class="f">Von <input type="date" id="awFrom"></label>
+      <label class="f">Bis (letzter Tag unterwegs) <input type="date" id="awTo"></label>
+      <button class="primary" id="btnAway">Hinzufügen</button>
+    </div>
+    <div id="awList"></div>
+  </div>
+  <div class="card" id="dayBox" style="display:none"></div>
   <div class="card"><div class="cal" id="cal"></div></div>
 </section>
 
@@ -289,16 +343,17 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
     <div class="row" style="margin-top:12px">
       <button class="primary" id="btnBackup" style="flex:1">Backup in iCloud sichern</button>
     </div>
-    <p class="small t2">Öffnet das Teilen-Menü → <b>„In Dateien sichern“</b> → <b>iCloud Drive</b> wählen (z. B. Ordner „Training“). Gleichnamige Datei von heute einfach ersetzen.</p>
+    <p class="small t2">Öffnet das Teilen-Menü → <b>„In Dateien sichern“</b> → <b>iCloud Drive</b> wählen (z. B. Ordner „Training“). Enthalten sind Krafttraining, Läufe, Abwesenheiten und Verschiebungen. Gleichnamige Datei von heute einfach ersetzen.</p>
   </div>
   <div class="card">
     <h2>Backup wiederherstellen / importieren</h2>
-    <p class="small t2" style="margin-top:0">Backup-Datei (.json) aus iCloud Drive auswählen. <b>Zusammenführen</b> behält vorhandene Einträge und ergänzt fehlende; <b>Ersetzen</b> überschreibt alles auf diesem Gerät.</p>
+    <p class="small t2" style="margin-top:0">Backup-Datei (.json) aus iCloud Drive auswählen. <b>Zusammenführen</b> lässt alles auf diesem Gerät unverändert und ergänzt nur Fehlendes; <b>Ersetzen</b> überschreibt alles auf diesem Gerät.</p>
     <div class="row">
       <div class="seg" id="impMode"><button data-m="merge" class="on">Zusammenführen</button><button data-m="replace">Ersetzen</button></div>
       <label class="grow"><input type="file" id="impFile" accept=".json,application/json" style="display:none"><span class="primary" style="display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:40px;border-radius:8px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer">Datei auswählen…</span></label>
     </div>
     <div id="impMsg" class="small" style="margin-top:8px"></div>
+    <button class="sm" id="btnUndo" style="display:none;margin-top:8px">Letzten Import rückgängig machen</button>
   </div>
   <div class="card small t2">
     <h3>Wo liegen meine Daten?</h3>
@@ -315,18 +370,35 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 <section id="v-plan">
   <div class="card">
     <h2>So funktioniert der Plan</h2>
-    <p class="t2" style="margin-top:0">3 Ganzkörper-Einheiten pro Woche, abwechselnd <span class="badge bA">A</span> und <span class="badge bB">B</span> (Woche 1: A-B-A, Woche 2: B-A-B …). Versäumte Einheiten werden nicht übersprungen, sondern verschieben sich – die App zeigt dir immer, welche Einheit als Nächstes dran ist. Jede Einheit trifft alle großen Muskelgruppen: <b>Beine/Gesäß, Brust, Rücken, Schultern, Rumpf</b> – B ergänzt Arme. Dauer ca. 45–60 Minuten.</p>
-    <h3>Progression: „Doppelte Progression“</h3>
+    <p class="t2" style="margin-top:0">Ziel ist der Halbmarathon am <b>Sonntag, 18. April 2027</b>, unter <b>2:10</b>. Das sind 6:09 min/km, mit etwas Reserve planst du 6:05. Kraft und Laufen liegen nie am selben Tag, Montag ist frei.</p>
+    <ul class="t2" style="margin-top:0">
+      <li><b>Dienstag:</b> Schwelle oder Halbmarathon-Tempo. <b>Donnerstag</b> und teils <b>Samstag:</b> locker. <b>Sonntag:</b> langer Lauf.</li>
+      <li><b>Mittwoch und Freitag:</b> Kraft, abwechselnd <span class="badge bA">A</span> und <span class="badge bB">B</span>. So liegt nie eine Krafteinheit direkt vor dem Tempo- oder langen Lauf.</li>
+      <li><b>Entlastungswochen</b> sind 4, 8 und 12. In Woche 14 gibt es nur eine leichte Krafteinheit, in Woche 15 keine.</li>
+      <li><b>Versäumt?</b> Das Training rutscht auf den nächsten Tag weiter, bis du es machst, und der Rest der Woche ordnet sich neu. Wird es zu eng, entfällt zuerst ein lockerer Lauf. Der lange Lauf rutscht höchstens bis Dienstag, weil der Renntag fix ist. Was am Sonntag noch offen ist, wird nicht angehäuft. Bei Kraft geht es mit der versäumten Einheit weiter.</li>
+      <li><b>Vorziehen:</b> Unter „Heute“ oder im Kalender ein Training auf heute legen, oder einfach eintragen, was du gemacht hast. Der Plan passt sich an.</li>
+      <li><b>Nicht zuhause?</b> Zeitraum im Kalender eintragen. Kraft wird dann durch kurze, lockere Läufe ersetzt. Sind es zwei in einer Woche, entfällt der lockere Samstagslauf.</li>
+      <li><b>Müde, krank oder Schmerzen:</b> Tempolauf durch lockeren Lauf oder Pause ersetzen. Bei Fieber gar nicht trainieren.</li>
+    </ul>
+    <h3>Deine Lauftempos</h3>
+    <div id="paceTable" style="overflow-x:auto"></div>
+    <p class="small t2">Die Pulswerte sind Schätzungen aus deinem Schwellenlauf vom 29.12.2026 und dem Night Run vom 17.9.2026 (Schwelle ca. 168, max. HF 192). Im Zweifel zählt das Gefühl.</p>
+    <h3>Laufplan</h3>
+    <div id="runPlan" style="overflow-x:auto"></div>
+  </div>
+  <div class="card">
+    <h2>Krafttraining</h2>
+        <h3>Progression: „Doppelte Progression“</h3>
     <p class="t2" style="margin-top:0">Bleib im Wiederholungsbereich der aktuellen Phase. Schaffst du in <b>allen Sätzen</b> das obere Ende (z. B. 3 × 15), nimm beim nächsten Mal das nächstschwerere Gewicht (+1–2 kg pro Hantel) und arbeite dich wieder hoch. Die App zeigt dir beim Eintragen automatisch an, wann es so weit ist.</p>
     <h3>Jede Einheit</h3>
     <ul class="t2" style="margin-top:0">
       <li><b>Aufwärmen 5–8 min:</b> Hampelmann/Seilspringen, Armkreisen, 10 Kniebeugen ohne Gewicht, 1 leichter Satz der ersten Übung.</li>
       <li><b>Technik vor Gewicht:</b> Jede Wiederholung kontrolliert, 2 s runter, 1 s hoch.</li>
       <li><b>RIR</b> = Wiederholungen „im Tank“: Satz beenden, wenn du noch so viele sauber schaffen würdest.</li>
-      <li><b>Ruhetag</b> zwischen den Einheiten; Woche 12 ist bewusst leicht (Deload) – danach Plan mit höheren Startgewichten neu beginnen.</li>
+      <li><b>Ruhetag</b> zwischen den Einheiten. In den Entlastungswochen bleibt das Training bewusst leicht.</li>
     </ul>
   </div>
-  <div class="card"><h2>Phasen (12 Wochen)</h2><div class="phases" id="phases"></div></div>
+  <div class="card"><h2>Kraft-Phasen</h2><div class="phases" id="phases"></div></div>
   <div class="card"><h2>Einheit <span class="badge bA">A</span></h2><div class="exlist" id="exA"></div></div>
   <div class="card"><h2>Einheit <span class="badge bB">B</span></h2><div class="exlist" id="exB"></div></div>
   <div class="card small t2">Hinweis: Bei Schmerzen (nicht Muskelbrennen) Übung abbrechen. Bei Vorerkrankungen vorher ärztlich abklären.</div>
@@ -478,14 +550,42 @@ function exDetail(id, compact){
 }
 
 const WO = { A:["goblet","bench","row","rdl","ohp","plank"], B:["split","incline","chestrow","hip","lateral","curl","tri"] };
-const PHASES = [
+const PHASES12 = [
   {name:"Basis", weeks:[1,4],  main:{sets:3,lo:12,hi:15}, acc:{sets:2,lo:12,hi:15}, time:{sets:3,lo:30,hi:45}, rir:"2–3 Wdh. Reserve", rest:"60–90 s", note:"Technik lernen, Startgewichte finden."},
   {name:"Aufbau", weeks:[5,8], main:{sets:3,lo:8,hi:12},  acc:{sets:3,lo:10,hi:15}, time:{sets:3,lo:40,hi:60}, rir:"1–2 Wdh. Reserve", rest:"90 s", note:"Schwerer werden, ggf. 4. Satz bei Hauptübungen."},
   {name:"Kraft", weeks:[9,11], main:{sets:4,lo:6,hi:10},  acc:{sets:3,lo:10,hi:12}, time:{sets:3,lo:45,hi:75}, rir:"1–2 Wdh. Reserve", rest:"2 min", note:"Höchste Gewichte, saubere Technik bleibt Pflicht."},
   {name:"Deload", weeks:[12,12], main:{sets:2,lo:10,hi:10}, acc:{sets:2,lo:10,hi:10}, time:{sets:2,lo:30,hi:30}, rir:"leicht (~60 % Gewicht)", rest:"60 s", note:"Erholung. Danach neuer Zyklus."}
 ];
+const PHASES = [
+  {name:"Wiedereinstieg", weeks:[0,1], lbl:"Woche 0–1", main:{sets:2,lo:12,hi:15}, acc:{sets:2,lo:12,hi:15}, time:{sets:2,lo:30,hi:45}, rir:"3 Wdh. Reserve", rest:"60–90 s", note:"Mit ca. 80 % der letzten Gewichte starten."},
+  {name:"Aufbau", weeks:[2,3,5,6,7], lbl:"Woche 2–3, 5–7", main:{sets:3,lo:8,hi:12}, acc:{sets:2,lo:10,hi:15}, time:{sets:3,lo:40,hi:60}, rir:"2 Wdh. Reserve", rest:"90 s", note:"Langsam schwerer werden."},
+  {name:"Kraft halten", weeks:[9,10,11,13], lbl:"Woche 9–11, 13", main:{sets:3,lo:6,hi:10}, acc:{sets:2,lo:10,hi:12}, time:{sets:3,lo:45,hi:75}, rir:"2 Wdh. Reserve", rest:"2 min", note:"Laufen hat Vorrang. Nie bis zum Versagen."},
+  {name:"Entlastung", weeks:[4,8,12], lbl:"Woche 4, 8, 12", main:{sets:2,lo:10,hi:10}, acc:{sets:2,lo:10,hi:10}, time:{sets:2,lo:30,hi:30}, rir:"leicht (ca. 70 % Gewicht)", rest:"60–90 s", note:"Erholen."},
+  {name:"Tapering", weeks:[14,15], lbl:"Woche 14–15", main:{sets:2,lo:8,hi:10}, acc:{sets:1,lo:10,hi:10}, time:{sets:2,lo:30,hi:30}, rir:"leicht (ca. 60 % Gewicht)", rest:"90 s", note:"Eine leichte Einheit in Woche 14, keine in der Wettkampfwoche."}
+];
+/* ===================== Laufplan ===================== */
+const PLAN0="2026-12-28", RACE="2027-04-18", WEEKS=16;
+const T={q:"Schwelle", h:"HM-Tempo", e:"Locker", l:"Langer Lauf", r:"Halbmarathon"};
+const PACES=[["Locker","7:00–7:40","unter 145","Unterhaltung möglich"],["Langer Lauf","7:00–7:40","unter 150","Unterhaltung möglich, am Ende etwas zäh"],["HM-Tempo","6:00–6:10","ca. 155–165","Zügig, kontrolliert"],["Schwelle","5:25–5:35","160–170","Kontrolliert hart, drei bis fünf Wörter"]];
+// je Woche: [Dienstag-Typ, km, Inhalt], locker Do, locker Sa, [lang km, Zusatz], Krafttage
+const RW=[
+ [["q",8,"3 × 8 min Schwelle, dazwischen 2 min Trab"],5,0,[10,""],2],
+ [["q",7,"3 × 6 min Schwelle, dazwischen 2 min Trab"],5,0,[11,""],2],
+ [["q",8,"3 × 8 min Schwelle, dazwischen 2 min Trab"],6,0,[12,""],2],
+ [["q",8,"4 × 6 min Schwelle, dazwischen 90 s Trab"],5,4,[13,""],2],
+ [["e",7,"Locker, am Ende 6 × 20 s zügig mit 1 min Gehpause"],5,0,[10,""],2],
+ [["q",8,"2 × 12 min Schwelle, dazwischen 3 min Trab"],6,4,[14,""],2],
+ [["q",9,"3 × 10 min Schwelle, dazwischen 2 min Trab"],6,4,[15,""],2],
+ [["h",9,"5 km am Stück im HM-Tempo"],7,4,[16,""],2],
+ [["q",8,"3 × 6 min Schwelle, dazwischen 2 min Trab"],5,0,[11,""],2],
+ [["h",9,"3 × 2 km im HM-Tempo, dazwischen 2 min Trab"],7,5,[16,"letzte 3 km im HM-Tempo"],2],
+ [["q",10,"4 × 8 min Schwelle, dazwischen 2 min Trab"],7,5,[17,""],2],
+ [["h",10,"3 × 2,5 km im HM-Tempo, dazwischen 2 min Trab"],7,5,[18,"letzte 4 km im HM-Tempo"],2],
+ [["e",8,"Locker, am Ende 6 × 20 s zügig mit 1 min Gehpause"],6,0,[12,"mittlere 5 km im HM-Tempo als Test"],2],
+ [["h",11,"2 × 4 km im HM-Tempo, dazwischen 3 min Trab"],7,5,[19,""],2],
+ [["q",8,"3 × 6 min Schwelle, dazwischen 2 min Trab"],6,4,[11,"letzte 3 km im HM-Tempo"],1],
+ [["h",6,"3 × 1 km im HM-Tempo, dazwischen 2 min Trab"],4,0,[21.1,""],0]];
 const DAYN = ["So","Mo","Di","Mi","Do","Fr","Sa"];
-const DAYORDER = [1,2,3,4,5,6,0];
 
 /* ===================== Helpers ===================== */
 const $ = s => document.querySelector(s);
@@ -501,44 +601,136 @@ function nextMonday(){ const d=new Date(); d.setHours(12); const add=(8-d.getDay
 function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove("on"),2200); }
 
 /* ===================== State ===================== */
-let settings = { start: nextMonday(), days:[1,3,5], rest:90 };
+let settings = { start: nextMonday(), days:[1,3,5], rest:90, moves:{}, away:[], skip:{}, lastSync:0, hist:false };
+let runs = [];           // {id,date,km,sec,hr,max,name,src,hidden}
 let sessions = [];       // {id,date,wo,entries:{exId:[{r,kg}]},note}
 let mode="loading";
 const LS_KEY="kh_training_v1";
 
-function planMonday(){ const d=parseD(settings.start); return addDays(d,-((d.getDay()+6)%7)); }
-function weekIndex(dateS){ // 1-based Kalenderwoche des Plans (Mo–So, wie im Kalender)
-  const diff = Math.floor((parseD(dateS)-planMonday())/86400000);
-  return Math.floor(diff/7)+1;
+/* ===================== Dynamische Planung =====================
+   Jede Einheit ist ein Eintrag mit festem Ursprungstag (src). Versäumtes rutscht auf die nächsten freien Tage
+   derselben Woche, der lange Lauf auch noch auf Montag/Dienstag. Vorziehen und Tauschen: settings.moves[Tag] = src.
+   Die Woche wird dabei so gelegt: ein Training pro Tag, Kraft nicht vor hartem/langem Lauf, Ruhetag zwischen Krafteinheiten.
+   Wird es zu eng, entfällt zuerst der lockere Lauf. settings.skip[src] = bewusst ausgelassen. */
+const addD=(s,n)=>ymd(addDays(parseD(s),n));
+const otherWo=w=>w==="A"?"B":"A";
+const PLANEND=addD(PLAN0,WEEKS*7-1);
+const dd=(a,b)=>Math.round((parseD(a)-parseD(b))/86400000);
+function weekIndex(ds){ return Math.floor(dd(ds,PLAN0)/7); }
+const ITEMS=[];
+RW.forEach(([q,e,sa,l,k],w)=>{ const add=(n,o)=>ITEMS.push({src:addD(PLAN0,w*7+n),w,...o});
+  add(1,{k:"run",t:q[0],km:q[1],d:q[2]});
+  if(k>0) add(2,{k:"kraft"});
+  add(3,{k:"run",t:"e",km:e,d:"Ganz locker"});
+  if(k>1) add(4,{k:"kraft"});
+  if(sa) add(5,{k:"run",t:"e",km:sa,d:"Kurz und ganz locker, bei Müdigkeit weglassen",opt:true});
+  add(6, w===15? {k:"run",t:"r",km:21.1,d:"Erste 3 km bewusst in 6:10 anlaufen, dann 6:05 halten"} : {k:"run",t:"l",km:l[0],d:l[1]||"Durchgehend locker"});
+});
+const isAway=ds=>(settings.away||[]).some(a=>ds>=a.from&&ds<=a.to);
+const runsOn=ds=>runs.filter(r=>r.date===ds&&!r.hidden);
+const kraftOn=ds=>sessions.filter(x=>x.date===ds);
+const isHard=x=>!!x&&x.k==="run"&&x.t!=="e";
+const DROPCOST=x=>x.opt?2:x.k==="kraft"?14:x.t==="e"?7:x.t==="l"?30:14;
+
+let PL=null;
+function planState(){ const t=todayS(); if(!PL||PL.t!==t) PL=computePlan(t); return PL; }
+function computePlan(t){
+  const st=new Map(ITEMS.map(x=>[x.src,{x,done:null,day:null,skip:!!(settings.skip||{})[x.src],drop:false}]));
+  const all=[...st.values()], open=s=>!s.done&&!s.skip, moves=settings.moves||{};
+  /* 1. Absolviertes den geplanten Einheiten zuordnen */
+  const ev={}; sessions.forEach(s=>{ (ev[s.date]=ev[s.date]||{k:0,km:0}).k++; });
+  runs.forEach(r=>{ if(!r.hidden) (ev[r.date]=ev[r.date]||{k:0,km:0}).km+=r.km; });
+  const doneOn={};
+  const mark=(s,d,by)=>{ s.done=d; s.by=by; (doneOn[d]=doneOn[d]||[]).push(s); };
+  Object.keys(ev).filter(d=>d>=PLAN0&&d<=PLANEND).sort().forEach(d=>{
+    const w=weekIndex(d);
+    if(ev[d].k){ const c=all.filter(s=>open(s)&&s.x.k==="kraft"&&(s.x.w===w||s.x.w===w+1)); if(c[0]) mark(c[0],d,"kraft"); }
+    const km=ev[d].km;
+    if(km>=1.5){
+      let best=null,bc=1e9;
+      all.forEach(s=>{ const x=s.x; if(!open(s)) return;
+        const carried=x.t==="l"&&x.w===w-1&&dd(d,x.src)<=2&&km>=x.km*.7;
+        if(x.w!==w&&!carried&&moves[d]!==x.src) return;
+        if(x.k==="kraft"&&!isAway(d)) return;
+        if(x.t==="r"&&(d!==RACE||km<15)) return;
+        const want=x.k==="kraft"?4:x.km, same=x.src===d||moves[d]===x.src;
+        if(!same&&km<want*.5) return;
+        const c=Math.abs(km-want)-(same?2.5:0); if(c<bc){ bc=c; best=s; } });
+      if(best) mark(best,d,"run");
+    }
+  });
+  const busy=d=>!!ev[d];
+  /* 2. Offenes ab heute verteilen */
+  const day={};
+  Object.keys(moves).forEach(d=>{ const s=st.get(moves[d]); if(s&&open(s)&&!s.day&&d>=t&&d<=PLANEND&&d!==RACE&&s.x.t!=="r"&&!busy(d)&&!day[d]){ s.day=d; s.pin=true; day[d]=s; } });
+  const at=d=>{ if(day[d]) return eff(day[d].x,d); const z=(doneOn[d]||[])[0]; return z?(z.by==="kraft"?{k:"kraft"}:eff(z.x,d)):(ev[d]&&ev[d].k?{k:"kraft"}:null); };
+  const cw=t<PLAN0?0:weekIndex(t);
+  for(let w=cw;w<WEEKS;w++){
+    const mon=addD(PLAN0,w*7), days=[0,1,2,3,4,5,6].map(n=>addD(mon,n)).filter(d=>d>=t&&!busy(d)&&!day[d]);
+    let its=all.filter(s=>s.x.w===w&&open(s)&&!s.day);
+    if(w===cw&&w>0&&w<15){ const l=all.find(s=>s.x.w===w-1&&s.x.t==="l"&&open(s)&&!s.day);
+      if(l&&days.some(d=>dd(d,l.x.src)<=2)){ its.forEach(s=>{ if(s.x.t==="e") s.drop=true; }); its=[l,...its.filter(s=>!s.drop)]; } }
+    if(its.every(s=>days.includes(s.x.src))&&days.every(d=>!(at(addD(d,-1))&&day[addD(d,-1)]&&day[addD(d,-1)].pin)&&!(day[addD(d,1)]&&day[addD(d,1)].pin))) its.forEach(s=>{ s.day=s.x.src; day[s.day]=s; });
+    else solveWeek(its,days,t,at,w).forEach((d,i)=>{ const s=its[i]; if(d){ s.day=d; day[d]=s; } else s.drop=true; });
+    /* zwei Ersatzläufe in einer Woche: lockerer Samstagslauf entfällt */
+    if(all.filter(s=>s.x.w===w&&s.x.k==="kraft"&&!s.skip&&(s.day?isAway(s.day):s.by==="run")).length>1) all.forEach(s=>{ if(s.x.w===w&&s.x.opt&&s.day&&!s.pin){ delete day[s.day]; s.day=null; s.drop=true; } });
+  }
+  /* 3. Ersatzläufe: der erste der Woche 4 km, der zweite 3 km */
+  for(let w=0;w<WEEKS;w++) all.filter(s=>s.x.w===w&&s.x.k==="kraft"&&!s.skip&&(s.done?s.by==="run":s.day&&isAway(s.day))).sort((a,b)=>(a.done||a.day)<(b.done||b.day)?-1:1).forEach((s,i)=>{ s.subKm=i?3:4; });
+  return {t,all,st,day,doneOn};
 }
-function phaseFor(dateS){
-  let w = weekIndex(dateS);
-  if (w<1) w=1; if (w>12) w=((w-1)%12)+1;
-  return PHASES.find(p=>w>=p.weeks[0]&&w<=p.weeks[1]);
+function eff(x,d){ return x.k==="kraft"&&isAway(d)?{k:"run",t:"e"}:x; }
+/* Beste Verteilung einer Woche: alle Möglichkeiten durchgehen, teure früh abbrechen */
+function solveWeek(its,days,t,at,w){
+  const ord=its.map((s,i)=>i).sort((a,b)=>DROPCOST(its[b].x)-DROPCOST(its[a].x)), cur=its.map(()=>null), use={};
+  let best=1e9, res=cur.slice();
+  const chk=[...new Set(days.flatMap(d=>[addD(d,-1),d]))];
+  const pair=(a,b)=>!a||!b?0:a.k==="kraft"&&isHard(b)?12:a.k==="kraft"&&b.k==="kraft"?8:isHard(a)&&isHard(b)?10:0;
+  const leaf=c=>{
+    const g=d=>use[d]!==undefined?eff(its[use[d]].x,d):at(d);
+    for(const d of chk){ c+=pair(g(d),g(addD(d,1))); if(c>=best) return; }
+    for(let i=0;i<its.length;i++) for(let j=i+1;j<its.length;j++) if(cur[i]&&cur[j]&&(its[i].x.src<its[j].x.src)!==(cur[i]<cur[j])) c+=1.5;
+    if(c<best){ best=c; res=cur.slice(); }
+  };
+  const go=(n,c)=>{
+    if(c>=best) return; if(n===ord.length) return leaf(c);
+    const i=ord[n], x=its[i].x;
+    for(const d of days){ if(use[d]!==undefined) continue;
+      if(x.t==="r"&&d!==RACE) continue; if(x.t!=="r"&&d===RACE) continue;
+      if(w===15&&x.t!=="r"&&(d===addD(RACE,-1)||(isHard(x)&&d>addD(RACE,-3)))) continue;
+      if(x.t==="l"&&x.w<w&&dd(d,x.src)>2) continue;
+      cur[i]=d; use[d]=i; go(n+1,c+(x.src<t?1.5*dd(d,t):Math.abs(dd(d,x.src)))); delete use[d]; cur[i]=null; }
+    if(x.t!=="r") go(n+1,c+DROPCOST(x));
+  };
+  go(0,0); return res;
+}
+/* Was steht an einem Tag? Ab heute: der Plan. Vergangenheit: nur, was gemacht wurde. */
+function planOf(s,d){ const x=s.x; if(!(x.k==="kraft"&&(s.done?s.by==="run":isAway(d)))) return {...x,late:!s.done&&x.src<todayS()}; return {k:"run",t:"e",km:s.subKm||4,d:"Ersatz für Kraft, ganz locker",sub:true,src:x.src,w:x.w}; }
+function planOn(ds){ const P=planState(), s=(P.doneOn[ds]||[])[0]||P.day[ds]; return s?planOf(s,ds):null; }
+const isSub=ds=>{ const p=planOn(ds); return !!(p&&p.sub); };
+/* Kraft: A und B wechseln ab der letzten absolvierten Einheit. */
+function schedule(){
+  const t=todayS(), P=planState(), past=sorted().filter(x=>x.date<=t), last=past[past.length-1], trainedToday=!!(last&&last.date===t);
+  let wo=last?otherWo(last.wo):"A"; const list=[];
+  Object.keys(P.day).sort().forEach(d=>{ const p=planOn(d); if(p&&p.k==="kraft"){ list.push({date:d,wo,dueSince:p.late?p.src:null}); wo=otherWo(wo); } });
+  return {next:list.length?{...list[0],trainedToday}:null, list, trainedToday};
+}
+function weekSum(w){
+  const P=planState(), cw=weekIndex(P.t), a=addD(PLAN0,w*7), b=addD(a,6); let plan=0,krPlan=0; const out=[];
+  P.all.filter(s=>s.x.w===w).forEach(s=>{ if(s.skip||(s.drop&&w>=cw)){ out.push(s); return; }
+    if(s.x.k==="kraft"){ if(s.subKm) plan+=s.subKm; else if(!s.done&&!s.day&&isAway(s.x.src)) plan+=4; else krPlan++; } else plan+=s.x.km; });
+  return {plan,krPlan,out,km:runs.filter(r=>!r.hidden&&r.date>=a&&r.date<=b).reduce((x,r)=>x+r.km,0),kr:sessions.filter(x=>x.date>=a&&x.date<=b).length};
+}
+/* Phase: vor dem Kombiplan gilt das alte 12-Wochen-Programm (für frühere Einträge). */
+function phaseFor(ds){
+  if(ds<PLAN0){ const m=parseD(settings.start), mon=addDays(m,-((m.getDay()+6)%7)); let w=Math.floor(dd(ds,ymd(mon))/7)+1; w=w<1?1:((w-1)%12)+1; return PHASES12.find(p=>w>=p.weeks[0]&&w<=p.weeks[1]); }
+  let w=Math.min(15,weekIndex(ds));
+  if(w===1&&sessions.filter(x=>x.date>=addD(PLAN0,-21)&&x.date<PLAN0).length>1) w=2;   // durchtrainiert: Woche 1 gleich „Aufbau“
+  return PHASES.find(p=>p.weeks.includes(w));
 }
 function target(exId, dateS){
   const p=phaseFor(dateS), t=EX[exId].type;
   return t==="time"?p.time:(t==="acc"?p.acc:p.main);
-}
-const addD=(s,n)=>ymd(addDays(parseD(s),n));
-const otherWo=w=>w==="A"?"B":"A";
-function prefDayOnOrAfter(ds){ let d=parseD(ds); for(let i=0;i<7;i++){ if(settings.days.includes(d.getDay())) return ymd(d); d=addDays(d,1); } return ds; }
-/* Dynamische Planung: Vergangenheit = nur absolvierte Trainings.
-   Nächstes Training = Gegenstück zum letzten absolvierten (A↔B), frühestens 2 Tage danach (1 Ruhetag)
-   am nächsten bevorzugten Wochentag. Wird es versäumt, rutscht es Tag für Tag weiter (heute fällig),
-   bis es gemacht wird. Alle folgenden Trainings werden daraus neu berechnet. */
-function schedule(){
-  const t=todayS(), end=ymd(addDays(planMonday(),83));
-  const past=sorted().filter(x=>x.date<=t), last=past[past.length-1];
-  let wo = last? otherWo(last.wo) : "A";
-  let earliest = last? addD(last.date,2) : settings.start;
-  if(earliest<settings.start) earliest=settings.start;
-  let d=prefDayOnOrAfter(earliest), dueSince=null;
-  if(d<t){ dueSince=d; d=t; }
-  const next={date:d, wo, dueSince, trainedToday: !!(last&&last.date===t)};
-  const list=[]; let g=0;
-  while(d<=end && g++<200){ list.push({date:d,wo}); wo=otherWo(wo); d=prefDayOnOrAfter(addD(d,2)); }
-  return {next, list};
 }
 const sorted = () => [...sessions].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.created||0)-(b.created||0));
 function lastFor(exId, beforeDate, excludeId){
@@ -556,7 +748,7 @@ let idb=null;
 async function idbGet(k){ if(!idb) idb=await idbOpen(); return new Promise((res,rej)=>{ const t=idb.transaction(IDB_STORE).objectStore(IDB_STORE).get(k); t.onsuccess=()=>res(t.result); t.onerror=()=>rej(t.error); }); }
 async function idbSet(k,v){ if(!idb) idb=await idbOpen(); return new Promise((res,rej)=>{ const tx=idb.transaction(IDB_STORE,"readwrite"); tx.objectStore(IDB_STORE).put(v,k); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); }
 async function persist(){
-  const st={ settings, sessions, meta };
+  const st={ settings, sessions, runs, meta };
   let ok=false;
   try{ await idbSet(STATE_KEY, JSON.parse(JSON.stringify(st))); ok=true; }catch(e){}
   try{ localStorage.setItem(LS_KEY, JSON.stringify(st)); ok=true; }catch(e){}
@@ -566,7 +758,9 @@ async function loadState(){
   let st=null;
   try{ st=await idbGet(STATE_KEY); }catch(e){}
   if(!st){ try{ const raw=localStorage.getItem(LS_KEY); if(raw) st=JSON.parse(raw); }catch(e){} }
-  if(st){ sessions=st.sessions||[]; if(st.settings) settings=st.settings; if(st.meta) meta=Object.assign(meta,st.meta); }
+  if(st){
+    if(!Array.isArray(st.runs)){ try{ await idbSet("state-v1",st); }catch(e){} }   // Stand vor der Erweiterung einmalig aufheben
+    sessions=st.sessions||[]; runs=Array.isArray(st.runs)?st.runs:[]; settings=cleanSettings({...settings,...(st.settings||{})}); PL=null; if(st.meta) meta=Object.assign(meta,st.meta); }
 }
 async function initStore(){
   await loadState();
@@ -574,9 +768,11 @@ async function initStore(){
   try{ if(navigator.storage&&navigator.storage.persist){ const p=await navigator.storage.persisted() || await navigator.storage.persist(); $("#persistState").textContent=p?"dauerhaft geschützt ✓":"vom System verwaltet (regelmäßig Backup machen)"; } else $("#persistState").textContent="nicht abfragbar"; }catch(e){ $("#persistState").textContent="nicht abfragbar"; }
   renderAll(); backupBanner();
 }
-async function markChanged(){ meta.changedSinceBackup=true; await persist(); backupBanner(); }
+async function markChanged(){ PL=null; meta.changedSinceBackup=true; await persist(); backupBanner(); }
 async function putSession(s){ sessions=sessions.filter(x=>x.id!==s.id).concat([s]); await markChanged(); renderAll(); }
 async function delSession(id){ sessions=sessions.filter(x=>x.id!==id); await markChanged(); renderAll(); }
+async function putRun(r){ runs=runs.filter(x=>x.id!==r.id).concat([r]); await markChanged(); renderAll(); }
+async function delRun(r){ if(r.src==="garmin") return putRun({...r,hidden:true}); runs=runs.filter(x=>x.id!==r.id); await markChanged(); renderAll(); }   // Garmin-Läufe bleiben gemerkt, sonst holt der nächste Import sie zurück
 async function putSettings(){ await markChanged(); renderAll(); }
 
 function daysSince(iso){ return iso? Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/86400000)) : null; }
@@ -584,12 +780,12 @@ function backupBanner(){
   const d=daysSince(meta.lastBackup);
   setSync(meta.changedSinceBackup? "☁︎ Backup offen" : "☁︎ gesichert");
   const st=$("#bkStatus");
-  if(st) st.innerHTML = `${sessions.length} Einheiten auf diesem iPhone.<br>Letztes Backup: <b>${meta.lastBackup? new Date(meta.lastBackup).toLocaleString("de-AT",{dateStyle:"medium",timeStyle:"short"})+" ("+(d===0?"heute":"vor "+d+" Tag"+(d===1?"":"en"))+")" : "noch keines"}</b>${meta.changedSinceBackup?' · <span class="pill warn">neue Einträge nicht gesichert</span>':' · <span class="pill good">aktuell</span>'}`;
-  if(!sessions.length && !meta.lastBackup) banner('Willkommen! Bisherige Trainings übernehmen: <a href="#backup">Backup → Datei auswählen</a> und die Datei <b>training-backup-….json</b> aus iCloud Drive importieren.');
+  if(st) st.innerHTML = `${sessions.length} Krafteinheiten und ${runs.filter(r=>!r.hidden).length} Läufe auf diesem iPhone.<br>Letztes Backup: <b>${meta.lastBackup? new Date(meta.lastBackup).toLocaleString("de-AT",{dateStyle:"medium",timeStyle:"short"})+" ("+(d===0?"heute":"vor "+d+" Tag"+(d===1?"":"en"))+")" : "noch keines"}</b>${meta.changedSinceBackup?' · <span class="pill warn">neue Einträge nicht gesichert</span>':' · <span class="pill good">aktuell</span>'}`;
+  if(!sessions.length && !runs.length && !meta.lastBackup) banner('Willkommen! Bisherige Trainings übernehmen: <a href="#backup">Backup → Datei auswählen</a> und die Datei <b>training-backup-….json</b> aus iCloud Drive importieren.');
   else if(meta.changedSinceBackup && (d===null || d>=7)) banner(`Dein letztes Backup ist ${d===null?"noch nicht erstellt":d+" Tage alt"}. <a href="#backup">Jetzt in iCloud sichern</a>`,"warn");
   else banner("");
 }
-function backupJson(){ return JSON.stringify({app:"kh-training",version:1,exported:new Date().toISOString(),settings,sessions},null,1); }
+function backupJson(){ return JSON.stringify({app:"kh-training",version:2,exported:new Date().toISOString(),settings,sessions,runs},null,1); }
 $("#btnBackup").onclick=async()=>{
   const name=`training-backup-${todayS()}.json`, json=backupJson();
   const file=new File([json],name,{type:"application/json"});
@@ -599,25 +795,72 @@ $("#btnBackup").onclick=async()=>{
     meta.lastBackup=new Date().toISOString(); meta.changedSinceBackup=false; await persist(); backupBanner(); toast("Backup erstellt ✓");
   }catch(e){ if(e&&e.name==="AbortError") toast("Backup abgebrochen"); else toast("Backup fehlgeschlagen: "+(e&&e.message||e)); }
 };
+/* ===================== Import: Backup, Übergabedatei, Garmin ===================== */
+const isDay=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s), okId=s=>typeof s==="string"&&/^[\w-]{1,80}$/.test(s), num=v=>{ const n=Number(v); return isFinite(n)&&n>0?n:0; };
+const DEFAULTS={rest:90,moves:{},away:[],skip:{},lastSync:0,hist:false};
+function cleanSettings(s){
+  const o={...DEFAULTS,...(s&&typeof s==="object"?s:{})}, obj=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};
+  o.moves=Object.fromEntries(Object.entries(obj(o.moves)).filter(([a,b])=>isDay(a)&&isDay(b)));
+  o.skip=Object.fromEntries(Object.entries(obj(o.skip)).filter(([a,b])=>isDay(a)&&b).map(([a])=>[a,true]));
+  o.away=(Array.isArray(o.away)?o.away:[]).filter(a=>a&&isDay(a.from)&&isDay(a.to)&&a.from<=a.to).map(a=>({from:a.from,to:a.to}));
+  o.lastSync=num(o.lastSync); o.hist=!!o.hist; return o;
+}
+const cleanSessions=l=>l.filter(x=>x&&okId(x.id)&&isDay(x.date)&&(x.wo==="A"||x.wo==="B")&&x.entries&&typeof x.entries==="object").map(x=>({...x,entries:Object.fromEntries(Object.entries(x.entries).filter(([k,a])=>EX[k]&&Array.isArray(a)).map(([k,a])=>[k,a.filter(Boolean).map(s=>({r:num(s.r),kg:num(s.kg)}))]))}));
+const cleanRuns=l=>(Array.isArray(l)?l:[]).filter(r=>r&&okId(r.id)&&isDay(r.date)&&num(r.km)&&num(r.sec)).map(r=>({id:r.id,date:r.date,km:num(r.km),sec:num(r.sec),hr:num(r.hr),max:num(r.max),name:String(r.name||"").slice(0,80),src:r.src==="garmin"?"garmin":"manual",...(r.hidden?{hidden:true}:{})}));
+/* Garmin-Aktivitäten: Rohformat der Schnittstelle oder Kurzformat des Mac-Servers */
+function garminRuns(o){
+  const l=Array.isArray(o)?o:o&&typeof o==="object"?Object.values(o).find(Array.isArray):null;
+  if(!l||(l.length&&!l.some(a=>a&&(a.activityId||(a.start&&a.type))))) return null;
+  return cleanRuns(l.filter(a=>a&&/run/.test(String((a.activityType&&a.activityType.typeKey)||a.type||""))).map(a=>({id:"g"+String(a.activityId||a.id||"").replace(/\D/g,""),date:String(a.startTimeLocal||a.start||"").slice(0,10),
+    km:Math.round((a.distance!=null?a.distance/1000:Number(a.km))*100)/100,sec:Math.round(typeof a.duration==="number"?a.duration:parseDur(a.duration)),hr:a.averageHR||a.avgHR,max:a.maxHR,name:a.activityName||a.name,src:"garmin"})).filter(r=>r.id!=="g"));
+}
+/* Vorhandenes hat immer Vorrang. Handeintrag am selben Tag mit höchstens 15 % Abweichung wird durch den Garmin-Lauf ersetzt. */
+function mergeRuns(list){
+  let n=0; const near=(g,m)=>g.date===m.date&&Math.abs(g.km-m.km)<=g.km*.15;
+  list.forEach(r=>{ if(runs.some(x=>x.id===r.id)) return;
+    if(r.src==="manual"&&runs.some(x=>x.src==="garmin"&&near(x,r))) return;
+    if(r.src==="garmin"){ const i=runs.findIndex(x=>x.src==="manual"&&near(r,x)); if(i>=0) runs.splice(i,1); }
+    runs.push(r); n++; });
+  return n;
+}
+function mergeSessions(list){ let n=0; list.forEach(s=>{ if(sessions.some(x=>x.id===s.id||(x.date===s.date&&x.wo===s.wo))) return; sessions.push(s); n++; }); return n; }
+const snapshot=()=>JSON.parse(JSON.stringify({settings,sessions,runs,meta}));
+async function importText(text,how){
+  let o; try{ o=JSON.parse(text); }catch(e){ throw new Error("Das ist keine gültige JSON-Datei"); }
+  const before=snapshot(), isBk=o&&Array.isArray(o.sessions)&&(o.app==="kh-training"||o.format==="training-export-v1");
+  let msg;
+  if(!isBk){
+    const g=garminRuns(o); if(!g) throw new Error("Keine Trainings-Backup- oder Garmin-Datei");
+    const n=mergeRuns(g); settings.lastSync=Date.now(); msg=n?`${n} neue${n===1?"r Lauf":" Läufe"} übernommen.`:"Keine neuen Läufe.";
+  } else {
+    const ss=cleanSessions(o.sessions), rr=cleanRuns(o.runs), fresh=!sessions.length&&!runs.length;
+    if(how==="replace"){
+      sessions=ss; if(Array.isArray(o.runs)) runs=rr; if(o.settings) settings=cleanSettings({start:settings.start,days:settings.days,...o.settings});
+      msg=`${ss.length} Krafteinheiten und ${runs.length} Läufe auf diesem Gerät.`;
+    } else {
+      const a=mergeSessions(ss), b=mergeRuns(rr), s=cleanSettings(o.settings);
+      if(fresh&&o.settings) settings=cleanSettings({start:settings.start,days:settings.days,...o.settings});
+      else { s.away.forEach(x=>{ settings.away=mergeAway(settings.away,x); });
+        if(!Object.keys(settings.moves).length) settings.moves=s.moves; settings.skip={...s.skip,...settings.skip};
+        settings.hist=settings.hist||s.hist; settings.lastSync=Math.max(settings.lastSync||0,s.lastSync); }
+      msg=`${a} Krafteinheiten und ${b} Läufe neu. Vorhandene Einträge sind unverändert. Insgesamt ${sessions.length} Krafteinheiten und ${runs.filter(r=>!r.hidden).length} Läufe.`;
+    }
+  }
+  PL=null; try{ await idbSet("before-import",before); }catch(e){}
+  meta.changedSinceBackup=true; await persist(); firstRender=true; renderAll(); backupBanner(); $("#btnUndo").style.display="";
+  return msg;
+}
+async function runImport(getText,el,how){
+  try{ const m=await importText(await getText(),how); el.innerHTML=`<span class="pill good">✓ Fertig</span> ${esc(m)}`; }
+  catch(err){ el.innerHTML=`<span class="pill warn">Nicht übernommen</span> ${esc(err&&err.name==="NotAllowedError"?"Bitte das Einfügen erlauben.":(err&&err.message)||err)}`; }
+}
 let impMode="merge";
 $("#impMode").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; impMode=b.dataset.m; document.querySelectorAll("#impMode button").forEach(x=>x.classList.toggle("on",x===b)); });
-$("#impFile").addEventListener("change",async e=>{
-  const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  const msg=$("#impMsg");
-  try{
-    const o=JSON.parse(await f.text());
-    if(!o || o.app!=="kh-training" || !Array.isArray(o.sessions)) throw new Error("Keine gültige Trainings-Backup-Datei");
-    const valid=o.sessions.filter(x=>x&&x.id&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&(x.wo==="A"||x.wo==="B")&&x.entries&&typeof x.entries==="object");
-    let added=0, updated=0;
-    if(impMode==="replace"){ sessions=valid; added=valid.length; if(o.settings&&o.settings.start) settings=o.settings; }
-    else { const map=new Map(sessions.map(x=>[x.id,x])); valid.forEach(x=>{ if(map.has(x.id)) updated++; else added++; map.set(x.id,x); }); sessions=[...map.values()]; if(o.settings&&o.settings.start&&!localSettingsChanged()) settings=o.settings; }
-    meta.lastBackup = meta.lastBackup || o.exported || new Date().toISOString();
-    meta.changedSinceBackup = impMode==="merge" && sessions.length>valid.length;
-    await persist(); firstRender=true; renderAll(); backupBanner();
-    msg.innerHTML=`<span class="pill good">✓ Import erfolgreich</span> ${added} neu, ${updated} aktualisiert – insgesamt ${sessions.length} Einheiten.`;
-  }catch(err){ msg.innerHTML=`<span class="pill warn">Import fehlgeschlagen</span> ${esc(err.message||err)}`; }
-});
-function localSettingsChanged(){ return false; }
+$("#impFile").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(f) runImport(()=>f.text(),$("#impMsg"),impMode); });
+$("#gFile").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(f) runImport(()=>f.text(),$("#gMsg"),"merge"); });
+$("#btnPaste").onclick=()=>runImport(()=>navigator.clipboard.readText(),$("#gMsg"),"merge");
+$("#btnUndo").onclick=async()=>{ const b=await idbGet("before-import").catch(()=>null); if(!b){ toast("Kein Stand gespeichert"); return; }
+  sessions=b.sessions; runs=b.runs||[]; settings=cleanSettings(b.settings); PL=null; meta.changedSinceBackup=true; await persist(); firstRender=true; renderAll(); backupBanner(); $("#btnUndo").style.display="none"; $("#impMsg").textContent="Stand vor dem letzten Import wiederhergestellt."; };
 
 /* ===================== Training eintragen ===================== */
 let form = { date: todayS(), wo:"A", editId:null, data:{} }; // data[exId] = [{r,kg}] strings
@@ -643,6 +886,7 @@ function loadEdit(s){
 }
 function progressionHint(id, last){
   if(!last) return "";
+  if((parseD(form.date)-parseD(last.date))/86400000>14) return ' <span class="pill warn">Längere Pause: mit ca. 80 % starten</span>';
   const t=target(id,form.date);
   const ok = last.sets.length>=t.sets && last.sets.every(x=>x.r>=t.hi);
   if(!ok) return "";
@@ -652,7 +896,7 @@ function renderLog(){
   $("#logDate").value=form.date;
   document.querySelectorAll("#logWo button").forEach(b=>b.classList.toggle("on",b.dataset.w===form.wo));
   const p=phaseFor(form.date), w=weekIndex(form.date);
-  $("#logPhase").innerHTML = (w>=1&&w<=12? `Woche ${w} · ` : "") + `Phase <b>${p.name}</b> · ${p.rir} · Pause ${p.rest}`;
+  $("#logPhase").innerHTML = (w>=0&&w<=15? `Woche ${w} · ` : "") + `Phase <b>${p.name}</b> · ${p.rir} · Pause ${p.rest}`;
   $("#editNote").innerHTML = form.editId? `<span class="pill warn">Bearbeitest gespeicherte Einheit vom ${fmtD(form.date)}</span> <button class="sm ghost" id="btnNewInstead">Stattdessen neue Einheit</button>` : "";
   const nb=$("#btnNewInstead"); if(nb) nb.onclick=()=>{ form.editId=null; buildEmpty(); renderLog(); };
   const html = WO[form.wo].map(id=>{
@@ -757,66 +1001,215 @@ $("#restMinus").onclick=()=>setRestSetting(restDur()-15);
 $("#restPlus").onclick=()=>setRestSetting(restDur()+15);
 $("#restSec").addEventListener("change",e=>setRestSetting(parseInt(e.target.value,10)||0));
 
-/* ===================== Kalender ===================== */
+/* ===================== Heute & Kalender ===================== */
+const fmtP=(sec,km)=>{ if(!sec||!km) return "–"; const x=Math.round(sec/km); return Math.floor(x/60)+":"+pad(x%60)+"/km"; };
+const hms=x=>{ x=Math.round(x||0); const h=Math.floor(x/3600),m=Math.floor(x%3600/60); return (h?h+":"+pad(m):m)+":"+pad(x%60); };
 function nextText(n){
-  const t=todayS();
-  if(n.trainedToday) return `Heute erledigt ✓ · Nächstes: <span class="badge b${n.wo}">${n.wo}</span> ${fmtD(n.date)}`;
-  if(n.date===t) return `Heute dran: <span class="badge b${n.wo}">${n.wo}</span> Einheit ${n.wo}${n.dueSince?` <span class="small">(fällig seit ${fmtD(n.dueSince)})</span>`:""}`;
-  return `Heute Ruhetag 😴 · Nächstes: <span class="badge b${n.wo}">${n.wo}</span> Einheit ${n.wo} am ${fmtD(n.date)}`;
+  if(!n) return "Keine Krafteinheit mehr geplant";
+  const b=`<span class="badge b${n.wo}">${n.wo}</span>`;
+  if(n.trainedToday) return `Heute erledigt ✓ · Nächste Krafteinheit: ${b} ${fmtD(n.date)}`;
+  if(n.date===todayS()) return `Heute dran: ${b} Einheit ${n.wo}${n.dueSince?` · fällig seit ${fmtD(n.dueSince)}`:""}`;
+  return `Nächste Krafteinheit: ${b} ${fmtD(n.date)}`;
 }
 function renderNext(){
-  const el=$("#nextUp"); if(!el) return;
-  const n=schedule().next, t=todayS();
-  el.className="nextup"+(n.trainedToday?" ok":(n.date===t&&n.dueSince?" due":""));
-  const showBtn = !n.trainedToday && n.date===t && !(form.date===t && form.wo===n.wo);
+  const el=$("#nextUp"), n=schedule().next, t=todayS();
+  el.className="nextup"+(n&&n.trainedToday?" ok":n&&n.dueSince&&n.date===t?" due":"");
+  const showBtn = n && !n.trainedToday && n.date===t && !(form.date===t && form.wo===n.wo);
   el.innerHTML=`<span>${nextText(n)}</span>${showBtn?`<button class="sm primary" id="btnGoNext">Einheit ${n.wo} eintragen</button>`:""}`;
   const b=$("#btnGoNext"); if(b) b.onclick=()=>newForm(t,n.wo);
 }
+const woOn=ds=>{ const x=schedule().list.find(p=>p.date===ds); return x?x.wo:""; };
+function planLabel(p,ds){
+  if(!p) return "Ruhetag";
+  return p.k==="kraft"? `Kraft${woOn(ds)?" Einheit "+woOn(ds):""}` : `${T[p.t]} · ${fmtN(p.km)} km`;
+}
+function planBadge(p,ds){ return !p?"":p.k==="kraft"? `<span class="badge b${woOn(ds)||"A"}">${woOn(ds)||"K"}</span>` : `<span class="badge ${p.t==="r"?"bX":"bR"}">${fmtN(p.km)}</span>`; }
+function runInfo(p){ const r=PACES.find(x=>x[0]===T[p.t]); return p.t==="r"? "Zielzeit unter 2:10" : `${r[1]} min/km · Puls ${r[2]}`; }
+function verdict(r){
+  if(r.date<PLAN0||r.date>PLANEND) return "";
+  const p=planOn(r.date); if(!p||p.k!=="run") return `<span class="pill">zusätzlich</span>`;
+  if(r.km<p.km*.8) return `<span class="pill">kürzer als geplant (${fmtN(p.km)} km)</span>`;
+  if((p.t==="e"||p.t==="l")&&r.hr>150) return `<span class="pill warn">Ø Puls hoch für locker, nächstes Mal langsamer</span>`;
+  if(r.km>p.km*1.25) return `<span class="pill warn">deutlich länger als geplant (${fmtN(p.km)} km)</span>`;
+  return `<span class="pill good">im Plan</span>`;
+}
+const runLine=r=>`<b>${fmtN(r.km)} km</b> in ${hms(r.sec)} · ${fmtP(r.sec,r.km)}${r.hr?` · Ø Puls ${Math.round(r.hr)}`:""}${r.max?`, max. ${Math.round(r.max)}`:""}`;
+function dayDetail(ds){
+  const p=planOn(ds), t=todayS(), rs=runsOn(ds), ks=kraftOn(ds), done=rs.length||ks.length; let h="";
+  if(p&&(p.k==="run"||!done)){ h+=`<div class="big">${planLabel(p,ds)}</div>`;
+    if(p.k==="run") h+=`<div>${p.d}</div><div class="small t2">${runInfo(p)}${p.t==="q"||p.t==="h"?" · davor und danach je ca. 10 min locker":""}</div>`;
+    else h+=`<div class="small t2">Phase ${phaseFor(ds).name} · ${phaseFor(ds).note}</div>`;
+    if(!done&&p.src!==ds) h+=`<div class="small" style="margin-top:6px"><span class="pill ${p.late?"warn":""}">${p.late?"Nachgerückt":"Verschoben"} von ${fmtD(p.src)}</span></div>`;
+  } else if(!done) h+=`<div class="big">${ds<t?"Kein Training":"Ruhetag"}</div>`;
+  if(rs.length) h+=`<div style="margin-top:8px">${rs.map(r=>`<span class="st done">✓</span> ${runLine(r)} ${verdict(r)}`).join("<br>")}</div>`;
+  if(ks.length) h+=`<div style="margin-top:8px">${ks.map(x=>`<span class="st done">✓</span> Kraft Einheit ${x.wo}`).join("<br>")}</div>`;
+  return h;
+}
+const pinned=()=>Object.values(planState().day).some(s=>s.pin);
+const upcoming=()=>{ const t=todayS(); return [1,2,3,4,5,6].map(n=>addD(t,n)).filter(d=>planOn(d)&&d!==RACE); };
+function renderToday(){
+  const t=todayS(), p=planOn(t), left=dd(RACE,t), w=weekIndex(t), done=runsOn(t).length||kraftOn(t).length;
+  const kr=p&&p.k==="kraft"&&!done, up=done||t<PLAN0||t>=RACE?[]:upcoming();
+  $("#todayCard").innerHTML=`<div class="small t2">${fmtD(t)} · ${left>0?`noch ${left} Tage bis zum Halbmarathon`:left===0?"Heute ist Halbmarathon!":"Halbmarathon vorbei"}</div>${dayDetail(t)}<div class="row" style="margin-top:10px;align-items:flex-end">${kr?`<button class="primary" id="tGo">Kraft eintragen</button>`:""}${up.length?`<label class="f">Lieber etwas anderes vorziehen <select id="tPull"><option value="">Training wählen</option>${up.map(d=>`<option value="${d}">${fmtD(d)}: ${planLabel(planOn(d),d)}</option>`).join("")}</select></label>`:""}${pinned()?`<button class="sm ghost" id="tAuto">Verschiebungen zurücksetzen</button>`:""}</div>${forecastLine()}`;
+  if($("#toPg")) $("#toPg").onclick=()=>{ location.hash="prognose"; };
+  if(kr) $("#tGo").onclick=()=>{ newForm(t,woOn(t)||undefined); location.hash="training"; };
+  if($("#tPull")) $("#tPull").onchange=e=>{ if(e.target.value) pullDay(e.target.value); };
+  if($("#tAuto")) $("#tAuto").onclick=()=>{ settings.moves={}; savePlan("Plan wieder automatisch"); };
+  if(w>=0&&w<WEEKS){
+    const s=weekSum(w); $("#wkTitle").textContent=`Diese Woche (Woche ${w} von 15)`;
+    const lab=x=>x.k==="kraft"?"Kraft":`${T[x.t]} ${fmtN(x.km)} km`;
+    $("#wkBox").innerHTML=`<div class="small">Laufen: <b>${fmtN(s.km)}</b> von ${fmtN(s.plan)} km</div><div class="bar"><div style="width:${s.plan?Math.min(100,100*s.km/s.plan):0}%"></div></div><div class="small">Kraft: <b>${s.kr}</b> von ${s.krPlan} Einheiten</div>${s.krPlan?`<div class="bar"><div style="width:${Math.min(100,100*s.kr/s.krPlan)}%"></div></div>`:""}${s.out.length?`<div class="small t2">Entfällt diese Woche: ${s.out.map(o=>lab(o.x)).join(", ")}</div>`:""}`;
+  } else $("#wkBox").textContent="Kein Plan für diese Woche.";
+  $("#nextDays").innerHTML=[1,2,3,4,5,6].map(n=>addD(t,n)).filter(d=>d>=PLAN0&&d<=PLANEND).map(d=>{ const q=planOn(d); return `<div class="dayrow"><span class="dd">${fmtD(d).replace(/\.\d\d$/,".")}</span><span class="grow"><b>${planLabel(q,d)}</b>${q&&q.k==="run"?`<br><span class="small t2">${q.d}</span>`:""}</span></div>`; }).join("")||`<div class="muted">Der Plan ist zu Ende.</div>`;
+}
+let selDay=null;
 function renderCal(){
-  const sch=schedule(), byDate={}; sch.list.forEach(p=>byDate[p.date]=p);
-  const done={}; sessions.forEach(s=>{ (done[s.date]=done[s.date]||[]).push(s); });
-  const t=todayS(), start=parseD(settings.start);
-  const off=(start.getDay()+6)%7, gridStart=addDays(start,-off);
-  let html=["Mo","Di","Mi","Do","Fr","Sa","So"].map(d=>`<div class="dh">${d}</div>`).join("");
-  const endD=addDays(gridStart,83);
-  for(let wk=0; ; wk++){
-    const ws=addDays(gridStart,wk*7); if(ws>endD) break;
-    const wn=Math.min(Math.max(weekIndex(ymd(ws)),1),12);
-    const ph=phaseFor(ymd(ws));
-    html+=`<div class="weeklbl">Woche ${wn} · ${ph.name} · ${ph.main.sets} × ${ph.main.lo}${ph.main.lo!==ph.main.hi?"–"+ph.main.hi:""}</div>`;
+  const t=todayS(), nx=schedule().next; let html=["Mo","Di","Mi","Do","Fr","Sa","So"].map(d=>`<div class="dh">${d}</div>`).join("");
+  for(let w=0;w<WEEKS;w++){
+    const s=weekSum(w);
+    html+=`<div class="weeklbl">Woche ${w} · ${fmtN(s.plan)} km${s.krPlan?` · ${s.krPlan} × Kraft (${phaseFor(addD(PLAN0,w*7)).name})`:""}</div>`;
     for(let i=0;i<7;i++){
-      const d=addDays(ws,i), ds=ymd(d), dn=done[ds]||[];
-      const p = ds>=t && !dn.length ? byDate[ds] : null;   // Planung nur ab heute
-      const inRange = d>=start && d<=endD;
-      const isNext = p && ds===sch.next.date;
-      let cls="d"+(inRange?" plan":" out")+(ds===t?" today":"")+(dn.length?" isdone":"")+(p?" planned":"")+(isNext?" isnext":"");
-      let inner=`<span class="dn">${d.getDate()}.${d.getMonth()+1}.</span>`;
-      if(dn.length) inner+=`<span>${dn.map(x=>`<span class="badge b${x.wo}">${x.wo}</span>`).join(" ")}</span><span class="st done">✓</span>`;
-      else if(p){ inner+=`<span><span class="badge b${p.wo}">${p.wo}</span></span>`; if(isNext && ds===t) inner+=`<span class="st ${sch.next.dueSince?"miss":"extra"}">${sch.next.dueSince?"fällig":"heute"}</span>`; else if(isNext) inner+=`<span class="st extra">nächstes</span>`; }
-      html+=`<div class="${cls}" data-date="${ds}" data-wo="${p?p.wo:(dn[0]?dn[0].wo:"")}" title="${fmtD(ds)}">${inner}</div>`;
+      const ds=addD(PLAN0,w*7+i), d=parseD(ds), p=planOn(ds), rs=runsOn(ds), ks=kraftOn(ds), done=rs.length||ks.length;
+      const inner=done? rs.map(r=>`<span class="badge bR">${fmtN(r.km)}</span>`).concat(ks.map(x=>`<span class="badge b${x.wo}">${x.wo}</span>`)).join(" ")+`</span><span class="st done">✓` : planBadge(p,ds)+(p&&ds===t?`</span><span class="st ${p.late?"miss":"extra"}">${p.late?"fällig":"heute"}`:"");
+      html+=`<div class="d plan${ds===t?" today":""}${done?" isdone":""}${selDay===ds?" isnext":""}${isAway(ds)?" away":""}" data-date="${ds}" tabindex="0" role="button" aria-label="${fmtD(ds)}: ${done?"erledigt":planLabel(p,ds)}"><span class="dn">${d.getDate()}.${d.getMonth()+1}.</span><span>${inner}</span></div>`;
     }
   }
   $("#cal").innerHTML=html;
-  $("#calSummary").innerHTML=`${sessions.length} Trainings absolviert · ${nextText(sch.next)}`;
-  // settings UI
-  $("#setStart").value=settings.start;
-  $("#setDays").innerHTML=DAYORDER.map(d=>`<button data-d="${d}" class="${settings.days.includes(d)?"on":""}" style="min-width:40px">${DAYN[d]}</button>`).join("");
+  $("#calSummary").innerHTML=`${nextText(nx)}<br>Tag antippen für Details, Vorziehen oder Tauschen.`;
+  renderDay(); renderAway();
 }
-$("#cal").addEventListener("click",e=>{
-  const c=e.target.closest(".d.plan"); if(!c) return;
-  if(c.dataset.date>todayS() && !c.classList.contains("planned")){ toast("Ruhetag – an diesem Tag ist kein Training geplant"); return; }
-  const ds=c.dataset.date, s=sessions.find(x=>x.date===ds);
-  if(s) loadEdit(s); else newForm(ds, c.dataset.wo||undefined);
-  location.hash="training";
-});
-$("#setDays").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) b.classList.toggle("on"); });
-$("#btnSaveSet").onclick=async()=>{
-  const days=[...document.querySelectorAll("#setDays button.on")].map(b=>+b.dataset.d);
-  const st=$("#setStart").value;
-  if(!st||!days.length){ toast("Startdatum und mind. 1 Tag wählen"); return; }
-  settings={start:st, days};
-  try{ await putSettings(); toast("Kalender aktualisiert"); renderAll(); }catch(err){ toast("Fehler: "+(err&&err.code||err)); }
+function renderAway(){
+  const t=todayS(), l=[...(settings.away||[])].sort((a,b)=>a.from<b.from?-1:1).filter(a=>a.to>=t);
+  $("#awList").innerHTML=l.map(a=>{ let n=0; for(let d=a.from;d<=a.to&&d<=PLANEND;d=addD(d,1)) if(isSub(d)) n++;
+    return `<div class="dayrow"><span class="grow"><b>${fmtD(a.from)}${a.to!==a.from?" bis "+fmtD(a.to):""}</b><br><span class="small t2">${n?`${n} × Kraft ersetzt`:"Kein Krafttraining betroffen"}</span></span><button class="sm danger" data-aw="${a.from}|${a.to}">Entfernen</button></div>`; }).join("");
+}
+async function savePlan(msg){ PL=null; try{ await putSettings(); toast(msg); }catch(err){ renderAll(); toast("Speichern fehlgeschlagen"); } }
+const mergeAway=(list,a)=>{ const rest=[]; list.forEach(x=>{ if(x.from<=a.to&&x.to>=a.from) a={from:x.from<a.from?x.from:a.from,to:x.to>a.to?x.to:a.to}; else rest.push(x); }); return rest.concat([a]); };
+$("#btnAway").onclick=()=>{
+  const from=$("#awFrom").value, to=$("#awTo").value||from;
+  if(!from){ toast("Bitte ein Von-Datum wählen"); return; }
+  if(to<from){ toast("Das Bis-Datum liegt vor dem Von-Datum"); return; }
+  settings.away=mergeAway(settings.away||[],{from,to}); $("#awFrom").value=""; $("#awTo").value=""; savePlan("Abwesenheit eingetragen ✓");
 };
+$("#awFrom").onchange=e=>{ const to=$("#awTo"); to.min=e.target.value; if(!to.value||to.value<e.target.value) to.value=e.target.value; };
+$("#awList").addEventListener("click",e=>{ const b=e.target.closest("[data-aw]"); if(!b) return;
+  settings.away=settings.away.filter(a=>a.from+"|"+a.to!==b.dataset.aw); savePlan("Entfernt, Kraft ist wieder eingeplant"); });
+function renderDay(){
+  const el=$("#dayBox"), ds=selDay, t=todayS(); el.style.display=ds?"":"none"; if(!ds) return;
+  const p=planOn(ds), free=d=>d>=t&&d<=PLANEND&&d>=PLAN0&&d!==RACE&&!runsOn(d).length&&!kraftOn(d).length;
+  const opts=free(ds)? [-6,-5,-4,-3,-2,-1,1,2,3,4,5,6].map(n=>addD(ds,n)).filter(d=>free(d)&&(p||planOn(d))) : [];
+  const kr=kraftOn(ds)[0], skipped=(settings.skip||{})[ds];
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><span class="small t2">${fmtD(ds)}</span><button class="sm ghost" id="dClose">Schließen</button></div>${dayDetail(ds)}
+   <div class="row" style="margin-top:10px;align-items:flex-end">${kr||(ds<=t&&!runsOn(ds).length)?`<button class="sm ${kr||p?"primary":""}" id="dKr">${kr?"Kraft bearbeiten":"Kraft eintragen"}</button>`:""}${p&&ds>t&&free(ds)&&free(t)&&dd(ds,t)<=6?`<button class="sm primary" id="dPull">Auf heute vorziehen</button>`:""}${opts.length?`<label class="f">Tauschen mit <select id="dSwap"><option value="">Tag wählen</option>${opts.map(d=>`<option value="${d}">${fmtD(d)}: ${planLabel(planOn(d),d)}</option>`).join("")}</select></label>`:""}${p&&free(ds)?`<button class="sm" id="dSkip">${p.sub?"Lieber Ruhetag":"Auslassen"}</button>`:""}${skipped&&ds>=addD(t,-6)?`<button class="sm" id="dUnskip">Ausgelassenes wieder einplanen</button>`:""}</div>`;
+  if($("#dSkip")) $("#dSkip").onclick=()=>{ settings.skip={...(settings.skip||{}),[p.src]:true}; savePlan("Ausgelassen, rutscht nicht weiter"); };
+  if($("#dUnskip")) $("#dUnskip").onclick=()=>{ settings.skip={...settings.skip}; delete settings.skip[ds]; savePlan("Wieder eingeplant"); };
+  if($("#dPull")) $("#dPull").onclick=()=>pullDay(ds);
+  $("#dClose").onclick=()=>{ selDay=null; renderCal(); };
+  if($("#dKr")) $("#dKr").onclick=()=>{ if(kr) loadEdit(kr); else newForm(ds,woOn(ds)||undefined); location.hash="training"; };
+  if($("#dSwap")) $("#dSwap").onchange=e=>{ if(e.target.value) swapDays(ds,e.target.value); };
+}
+function setPins(list){ const m={}, t=todayS(), src=list.map(x=>x[1]), days=list.map(x=>x[0]);
+  Object.entries(settings.moves||{}).forEach(([d,s])=>{ if(d>=t&&!src.includes(s)&&!days.includes(d)) m[d]=s; }); list.forEach(([d,s])=>{ if(s) m[d]=s; }); settings.moves=m; PL=null; }
+function warnText(ok){ const t=todayS(), bad=Object.keys(planState().day).some(d=>dd(d,t)<=7&&(p=>p&&p.k==="kraft")(planOn(d))&&isHard(planOn(addD(d,1)))); return bad?ok+" Achtung: Kraft liegt jetzt direkt vor einem harten Lauf.":ok; }
+/* Vorziehen: nur dieses Training wird auf heute gelegt, der Rest plant sich neu */
+function pullDay(ds){ const p=planOn(ds), t=todayS(); if(!p) return; setPins([[t,p.src]]); selDay=null; savePlan(warnText("Vorgezogen, der Rest ist neu geplant ✓")); }
+function swapDays(a,b){ const pa=planOn(a), pb=planOn(b); setPins([[a,pb&&pb.src],[b,pa&&pa.src]]); selDay=b; savePlan(warnText("Getauscht ✓")); }
+const pickDay=e=>{ const c=e.target.closest(".d.plan"); if(!c) return; selDay=c.dataset.date; renderCal(); $("#dayBox").scrollIntoView({block:"center"}); };
+$("#cal").addEventListener("click",pickDay);
+$("#cal").addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); pickDay(e); } });
+
+/* ===================== Läufe ===================== */
+let allRuns=false; $("#btnMore").onclick=()=>{ allRuns=true; renderRuns(); };
+function renderRuns(){
+  const rs=runs.filter(r=>!r.hidden).sort((a,b)=>a.date<b.date?1:-1);
+  $("#btnMore").style.display=!allRuns&&rs.length>15?"":"none"; $("#btnMore").textContent=`Alle ${rs.length} Läufe anzeigen`;
+  $("#runList").innerHTML=rs.length? (allRuns?rs:rs.slice(0,15)).map(r=>`<div class="sess"><div><b>${fmtD(r.date)}</b>${r.name?` <span class="muted small">${esc(r.name)}</span>`:""}<br>${runLine(r)}<br>${verdict(r)}</div><button class="sm danger" data-rr="${esc(r.id)}">Löschen</button></div>`).join("") : `<div class="muted">Noch keine Läufe.</div>`;
+  $("#gState").textContent=settings.lastSync? "Zuletzt abgeglichen: "+new Date(settings.lastSync).toLocaleString("de-AT",{dateStyle:"short",timeStyle:"short"}) : "Noch keine Läufe von Garmin übernommen";
+  if(!$("#rDate").value) $("#rDate").value=todayS();
+  if($("#v-laufen").classList.contains("on")) runChart();
+}
+function runChart(){
+  if(typeof Chart==="undefined") return;
+  const t=todayS(), mon=addD(t,-((parseD(t).getDay()+6)%7)), wk=Array.from({length:26},(_,i)=>addD(mon,(i-25)*7)), vis=runs.filter(r=>!r.hidden&&r.date>=wk[0]&&r.date<=t);
+  const km=wk.map(a=>Math.round(vis.filter(r=>r.date>=a&&r.date<=addD(a,6)).reduce((x,r)=>x+r.km,0)*10)/10), sum=vis.reduce((x,r)=>x+r.km,0);
+  $("#histSum").textContent=vis.length?`${vis.length} ${vis.length===1?"Lauf":"Läufe"}, zusammen ${fmtN(sum)} km`:"Noch keine Läufe";
+  mkChart("cH",$("#cH"),"bar",wk.map(d=>parseD(d).getDate()+"."+(parseD(d).getMonth()+1)+"."),km,"Woche","km"); if(charts.cR) charts.cR.destroy();
+  const ws=Array.from({length:WEEKS},(_,w)=>w), ss=ws.map(weekSum), now=weekIndex(todayS());
+  charts.cR=new Chart($("#cR"),{type:"bar",data:{labels:ws.map(w=>"W"+w),datasets:[{label:"Gelaufen",data:ss.map((x,w)=>w<=now?Math.round(x.km*10)/10:null),backgroundColor:cssv("--accent"),borderRadius:3},{label:"Geplant",data:ss.map(x=>Math.round(x.plan*10)/10),backgroundColor:cssv("--line"),borderRadius:3}]},
+   options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},plugins:{legend:{labels:{color:cssv("--text-2")}},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${fmtN(c.parsed.y)} km`}}},scales:{x:{grid:{display:false},ticks:{color:cssv("--text-2")}},y:{beginAtZero:true,grid:{color:cssv("--grid")},border:{display:false},ticks:{color:cssv("--text-2")}}}}});
+}
+$("#runList").addEventListener("click",async e=>{ const b=e.target.closest("button[data-rr]"); if(!b) return;
+  if(!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Wirklich löschen?"; setTimeout(()=>{ if(b.isConnected){ b.classList.remove("armed"); b.textContent="Löschen"; } },4000); return; }
+  const r=runs.find(x=>x.id===b.dataset.rr); try{ if(r) await delRun(r); toast("Lauf gelöscht"); }catch(err){ toast("Löschen fehlgeschlagen"); } });
+function parseDur(v){ v=String(v??"").trim().replace(",","."); if(!v) return 0; const a=v.split(":").map(Number); if(a.some(isNaN)) return 0; return a.length===1?Math.round(a[0]*60):a.length===2?a[0]*60+a[1]:a[0]*3600+a[1]*60+a[2]; }
+$("#btnRun").onclick=async()=>{
+  const date=$("#rDate").value, km=parseFloat($("#rKm").value.replace(",",".")), sec=parseDur($("#rDur").value), hr=parseInt($("#rHr").value,10)||0;
+  if(!date||!(km>0&&km<100)||!sec){ toast("Bitte Datum, Kilometer und Dauer eintragen"); return; }
+  try{ await putRun({id:"m"+Date.now().toString(36),date,km,sec,hr,max:0,name:"",src:"manual"}); ["#rKm","#rDur","#rHr"].forEach(q=>$(q).value=""); toast("Lauf gespeichert ✓"); }catch(err){ toast("Speichern fehlgeschlagen"); }
+};
+/* ===================== Prognose ===================== */
+// Tempo ~ k × (Puls − Ruhepuls). Passt gut zu den Abschnitten des Schwellenlaufs vom 29.12.2026.
+const HR_REST=64, HR_HM=160, HM=21.0975, GOAL=130*60;
+const START_L=13, START_W=20;       // eigene Angaben: längster Lauf 12–14 km, 15–25 km pro Woche; gelten in den ersten 4 Wochen
+const usable=r=>!r.hidden&&r.km>=3&&r.sec>0&&r.hr>=115&&r.hr<=185;
+const kOf=r=>r.km*1000/r.sec/(r.hr-HR_REST);
+const paceAt=(k,hr)=>1000/(k*(hr-HR_REST));   // s/km
+const malus=(L,W)=>Math.min(.06,Math.max(0,(18-L)*.0075))+Math.min(.03,Math.max(0,(35-W)*.0015));
+function formOn(day){
+  const rs=runs.filter(r=>usable(r)&&r.date<=day&&dd(day,r.date)<=42); if(!rs.length) return null;
+  let a=0,b=0; rs.forEach(r=>{ const w=Math.min(r.km,20)*Math.pow(.5,dd(day,r.date)/14); a+=w*kOf(r); b+=w; });
+  const all=runs.filter(r=>!r.hidden&&r.date<=day), early=!settings.hist&&dd(day,PLAN0)<28;
+  const L=Math.max(early?START_L:0,...all.filter(r=>dd(day,r.date)<=35).map(r=>r.km));
+  const W=Math.max(early?START_W:0,all.filter(r=>dd(day,r.date)<28).reduce((x,r)=>x+r.km,0)/4);
+  const raw=paceAt(a/b,HR_HM)*HM;
+  return {n:rs.length,raw,L,W,k:a/b,time:raw*(1+malus(L,W))};
+}
+function raceForecast(f){
+  const t=todayS(), left=Math.max(0,dd(RACE,t));
+  const plan=planState().all.filter(s=>s.x.k==="run"&&s.x.src<t&&!s.day).reduce((a,s)=>a+s.x.km,0);
+  const got=runs.filter(r=>!r.hidden&&r.date>=PLAN0&&r.date<t).reduce((x,r)=>x+r.km,0);
+  const adh=dd(t,PLAN0)<14||!plan?1:Math.max(.4,Math.min(1,got/plan));
+  let L=f.L; for(let d=t;d<RACE;d=addD(d,1)){ const p=planOn(d); if(p&&p.k==="run") L=Math.max(L,p.km*adh); }
+  const W=left>35?Math.max(f.W,37*adh):f.W;
+  return {time:f.raw*(1+malus(L,W))*(1-.01*adh*Math.min(1,left/105)),adh};
+}
+const hm=x=>{ const m=Math.round(x/60); return Math.floor(m/60)+":"+pad(m%60); };
+const mp=x=>{ x=Math.round(x); return Math.floor(x/60)+":"+pad(x%60); };
+const span=x=>`${hm(x*.96)} bis ${hm(x*1.04)}`;
+function lineC(key,labels,data,fmt,opt={}){
+  if(typeof Chart==="undefined") return; if(charts[key]) charts[key].destroy();
+  const ds=[{label:opt.label,data,borderColor:cssv("--accent"),backgroundColor:cssv("--accent"),borderWidth:2,pointRadius:labels.length>40?2:4,tension:0}];
+  if(opt.goal) ds.push({label:"Ziel 2:10",data:labels.map(()=>opt.goal),borderColor:cssv("--b"),backgroundColor:cssv("--b"),borderDash:[6,5],borderWidth:2,pointRadius:labels.length<2?3:0});
+  charts[key]=new Chart($("#"+key),{type:"line",data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+    plugins:{legend:{display:!!opt.goal,labels:{color:cssv("--text-2")}},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${fmt(c.parsed.y)}`}}},
+    scales:{x:{grid:{display:false},ticks:{color:cssv("--text-2"),maxRotation:0,autoSkip:true}},y:{reverse:!!opt.reverse,grace:opt.grace,grid:{color:cssv("--grid")},border:{display:false},ticks:{color:cssv("--text-2"),stepSize:opt.step,callback:v=>fmt(v)}}}}});
+}
+const dm=d=>{ const x=parseD(d); return x.getDate()+"."+(x.getMonth()+1)+"."; };
+function forecastLine(){
+  const f=formOn(todayS()); if(!f||todayS()>=RACE) return "";
+  return `<div class="nextup"><span>Prognose für den 18. April: <b>ca. ${hm(raceForecast(f).time)}</b></span><button class="sm" id="toPg">Details</button></div>`;
+}
+function renderForecast(){
+  const t=todayS(), f=formOn(t), done=runsOn(RACE).find(r=>r.km>20);
+  if(!f){ $("#pgCard").innerHTML='<h2>Prognose</h2><div class="muted">Noch kein Lauf mit Pulswerten aus den letzten 6 Wochen. Übernimm deine Garmin-Läufe unter „Läufe“ oder trag einen ein.</div>'; $("#pgTiles").innerHTML=""; }
+  else {
+    const g=raceForecast(f), hi=g.time*1.04;
+    const st=hi<=GOAL&&f.n>=4?["good","Ziel unter 2:10 ist realistisch"]:g.time<=GOAL?["good","Ziel unter 2:10 ist erreichbar"]:["warn","Ziel unter 2:10 ist noch offen"];
+    $("#pgCard").innerHTML=done? `<h2>Geschafft!</h2><div class="big">${hms(done.sec)}</div>` : `<div class="small t2">Prognose für den 18. April, wenn du den Plan ${g.adh<.85?"so weiterläufst wie bisher":"durchziehst"}</div>
+      <div style="font-size:44px;font-weight:700;line-height:1.1;margin:4px 0">ca. ${hm(g.time)}</div><div class="t2">Bereich ${span(g.time)} · ${mp(g.time/HM)} min/km</div>
+      <div style="margin:10px 0"><span class="pill ${st[0]}">${st[1]}</span></div>
+      <div>Wäre das Rennen heute: <b>ca. ${hm(f.time)}</b> <span class="small t2">(${span(f.time)})</span></div>
+      ${f.n<4?`<div class="small" style="margin-top:8px"><span class="pill warn">Noch unsicher</span> Beruht erst auf ${f.n===1?"einem Lauf":f.n+" Läufen"}. Ab etwa 4 Läufen wird es verlässlicher.</div>`:""}
+      ${g.adh<.85?`<div class="small" style="margin-top:8px">Du hast bisher ${Math.round(g.adh*100)} % der geplanten Kilometer gelaufen, das ist eingerechnet.</div>`:""}`;
+    const old=formOn(addD(t,-28)), df=old?paceAt(old.k,145)-paceAt(f.k,145):null, all=runs.filter(r=>!r.hidden&&r.date<=t);
+    const km28=all.filter(r=>dd(t,r.date)<28).reduce((x,r)=>x+r.km,0), lng=Math.max(0,...all.filter(r=>dd(t,r.date)<=35).map(r=>r.km));
+    $("#pgTiles").innerHTML=[[mp(paceAt(f.k,145)),"min/km bei Puls 145"+(df===null?"":` <span style="color:var(${df>=0?"--good":"--bad"})">${Math.abs(Math.round(df))} s ${df>=0?"schneller":"langsamer"} als vor 4 Wochen</span>`)],[fmtN(km28)+" km","in den letzten 4 Wochen"],[fmtN(lng)+" km","längster Lauf der letzten 5 Wochen"]].map(x=>`<div class="tile"><div class="v">${x[0]}</div><div class="l">${x[1]}</div></div>`).join("");
+  }
+  if(!$("#v-prognose").classList.contains("on")) return;
+  const rs=runs.filter(r=>usable(r)&&r.date<=t).sort((a,b)=>a.date<b.date?-1:1), all=[...new Set(rs.map(r=>r.date))], ok=all.filter(d=>dd(d,all[0])>=28), days=ok.length?ok:all;
+  lineC("cP",days.map(dm),days.map(d=>Math.round(formOn(d).time)),hm,{label:"Prognose",goal:GOAL,step:300,grace:300});
+  lineC("cF",rs.map(r=>dm(r.date)),rs.map(r=>Math.round(paceAt(kOf(r),145))),mp,{label:"min/km bei Puls 145",reverse:true,step:15,grace:15});
+}
 
 /* ===================== Fortschritt ===================== */
 let charts={};
@@ -848,7 +1241,7 @@ function renderStats(){
   const delta = vPrev? Math.round(100*(v28-vPrev)/vPrev) : null;
   $("#tiles").innerHTML=`
     <div class="tile"><div class="v">${ss.length}</div><div class="l">Einheiten gesamt</div></div>
-    <div class="tile"><div class="v">${thisWeek} / ${settings.days.length}</div><div class="l">diese Woche</div></div>
+    <div class="tile"><div class="v">${thisWeek} / ${(weekSum(weekIndex(t))||{}).krPlan||0}</div><div class="l">diese Woche</div></div>
     <div class="tile"><div class="v">${perWeek===null?"–":fmtN(perWeek)}</div><div class="l">Ø Trainings pro Woche</div></div>
     <div class="tile"><div class="v">${fmtN(v28/1000)} t</div><div class="l">Volumen letzte 4 Wochen${delta===null?"":` <span style="color:${delta>=0?"var(--good)":"var(--bad)"}">${delta>=0?"▲":"▼"} ${Math.abs(delta)} %</span>`}</div></div>`;
   // exercise select
@@ -926,35 +1319,42 @@ $("#btnCsv").onclick=async()=>{
 /* ===================== Plan ===================== */
 function renderPlan(){
   const cur=phaseFor(todayS()), w=weekIndex(todayS());
-  $("#phases").innerHTML=PHASES.map(p=>`<div class="phase ${p===cur&&w>=1&&w<=12?"cur":""}">
-    <div class="small muted">Woche ${p.weeks[0]}${p.weeks[1]!==p.weeks[0]?"–"+p.weeks[1]:""}</div><h3>${p.name}</h3>
+  $("#paceTable").innerHTML=`<table><thead><tr><th>Lauf</th><th>min/km</th><th>Puls</th><th>Gefühl</th></tr></thead><tbody>${PACES.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  $("#runPlan").innerHTML=`<table><thead><tr><th>Woche</th><th>Dienstag</th><th class="num">Do</th><th class="num">Sa</th><th>Sonntag</th></tr></thead><tbody>${RW.map(([q,e,sa,l],i)=>`<tr${i===w?' style="background:var(--accent-soft)"':""}><td>${i}<br><span class="small muted">${fmtD(addD(PLAN0,i*7)).slice(4).replace(/\.\d\d$/,".")}<br>${fmtN(q[1]+e+sa+l[0])} km</span></td><td>${q[1]} km ${T[q[0]]}<br><span class="small t2">${q[2]}</span></td><td class="num">${e}</td><td class="num">${sa||"–"}</td><td>${i===15?"<b>Halbmarathon</b>":l[0]+" km"}${l[1]?`<br><span class="small t2">${l[1]}</span>`:""}</td></tr>`).join("")}</tbody></table>`;
+  $("#phases").innerHTML=PHASES.map(p=>`<div class="phase ${p===cur&&w>=0&&w<=15?"cur":""}">
+    <div class="small muted">${p.lbl}</div><h3>${p.name}</h3>
     <div class="small">Hauptübungen: <b>${p.main.sets} × ${p.main.lo}${p.main.lo!==p.main.hi?"–"+p.main.hi:""}</b><br>Arme/Seitheben: ${p.acc.sets} × ${p.acc.lo}${p.acc.lo!==p.acc.hi?"–"+p.acc.hi:""}<br>Plank: ${p.time.sets} × ${p.time.lo}${p.time.lo!==p.time.hi?"–"+p.time.hi:""} s<br>${p.rir} · Pause ${p.rest}</div>
     <div class="small t2" style="margin-top:4px">${p.note}</div></div>`).join("");
   ["A","B"].forEach(wo=>{ $("#ex"+wo).innerHTML=WO[wo].map((id,i)=>{ const e=EX[id]; return `<div class="excard" id="ex-${id}"><div class="small muted">${wo}${i+1}</div><h3>${e.name}</h3><div class="musc">${e.musc}</div>${exDetail(id)}</div>`; }).join(""); });
 }
 
 /* ===================== Routing ===================== */
-const VIEWS=["training","kalender","fortschritt","verlauf","plan","backup"];
+const VIEWS=["heute","laufen","prognose","training","kalender","fortschritt","verlauf","plan","backup"];
 function route(){
-  let v=(location.hash||"").slice(1); if(!VIEWS.includes(v)) v="training";
+  let v=(location.hash||"").slice(1); if(!VIEWS.includes(v)) v="heute";
   VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));
   if(v==="fortschritt") renderStats();
   if(v==="backup") backupBanner();
+  if(v==="laufen") runChart();
+  if(v==="prognose") renderForecast();
   window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",route);
-window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{ if($("#v-fortschritt").classList.contains("on")) renderStats(); });
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{ if($("#v-fortschritt").classList.contains("on")) renderStats(); if($("#v-laufen").classList.contains("on")) runChart(); if($("#v-prognose").classList.contains("on")) renderForecast(); });
 
 let firstRender=true;
 function renderAll(){
+  PL=null;
   if(firstRender){ firstRender=false; newForm(todayS()); }
   else if(!form.editId && !Object.values(form.data).some(a=>a.some(s=>s.r||s.kg))) { const ex=sessions.find(x=>x.date===form.date&&x.wo===form.wo); if(ex) loadEdit(ex); else { buildEmpty(); renderLog(); } }
   else renderLog();
-  renderCal(); renderHist(); renderPlan(); renderNext();
+  renderCal(); renderToday(); renderRuns(); renderForecast(); renderHist(); renderPlan(); renderNext();
   if($("#v-fortschritt").classList.contains("on")) renderStats();
 }
 
+// Neuer Tag, während die App offen war: Plan neu rechnen
+let lastDay=todayS(); document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&lastDay!==todayS()){ lastDay=todayS(); renderAll(); } });
 // Start
 renderAll(); route();
 initStore();
