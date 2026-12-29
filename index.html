@@ -13,6 +13,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <link rel="icon" href="icon-192.png?v=3">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="leaflet.css">
+<script src="leaflet.js"></script>
 <script>/*!
  * Chart.js v4.4.1
  * https://www.chartjs.org
@@ -83,6 +85,16 @@ button.sm{min-height:32px;padding:4px 10px;font-size:13px}
 .pill.good{background:var(--good-soft);color:var(--good)} .pill.warn{background:var(--warn-soft);color:var(--warn)}
 .banner{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 .banner.info{background:var(--accent-soft)} .banner.warn{background:var(--warn-soft);color:var(--warn)} .banner.bad{background:var(--bad-soft);color:var(--bad)}
+#lmap{height:320px;border-radius:10px;isolation:isolate;background:var(--surface-2);font:inherit}
+@media (prefers-color-scheme: dark){ #lmap .leaflet-tile-pane{filter:brightness(.75) contrast(1.05)} }
+.leaflet-container .leaflet-control-attribution{font-size:11px}
+.kmm{background:#fff;color:#111;border:2px solid #d6322a;border-radius:50%;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.kmm.start{background:#17804f;border-color:#fff;color:#fff}.kmm.end{background:#111;border-color:#fff;color:#fff}
+.tiles.rt{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.tiles.rt .v{font-size:20px}
+.zr{display:grid;grid-template-columns:92px 1fr 62px;gap:10px;align-items:center;padding:5px 0;font-size:14px}.zr .bar{margin:0}.zr .num{text-align:right;font-variant-numeric:tabular-nums}
+.zr.kr{grid-template-columns:36px 1fr 52px;padding:3px 0}.kb div{background:var(--accent);color:var(--onaccent);border-radius:5px;padding:2px 8px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.wbad{color:var(--warn);font-weight:600}
+.sess.run{cursor:pointer}.sess.run a{color:var(--accent);text-decoration:none;font-weight:500}
 /* log */
 .ex{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--surface)}
 .exhead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:6px}
@@ -214,7 +226,7 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
     <h2 style="margin:0">Läufe von Garmin</h2><div class="small t2" id="gState"></div>
     <div class="row" style="margin-top:10px">
       <button class="primary" id="btnPaste">Aus Zwischenablage einfügen</button>
-      <label><input type="file" id="gFile" accept=".json,application/json" style="display:none"><span class="filebtn">Datei auswählen…</span></label>
+      <label><input type="file" id="gFile" multiple style="display:none"><span class="filebtn">Datei auswählen…</span></label>
     </div>
     <div id="gMsg" class="small" style="margin-top:8px" role="status"></div>
   </div>
@@ -230,6 +242,9 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
       <button class="primary" id="btnRun">Speichern</button>
     </div></div>
 </section>
+
+<!-- ============ LAUFDETAILS ============ -->
+<section id="v-lauf"><div id="runDetail"></div></section>
 
 <!-- ============ PROGNOSE ============ -->
 <section id="v-prognose">
@@ -280,18 +295,30 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
     <div class="small t2" id="calSummary"></div>
     <div class="row small" style="margin-top:10px;gap:14px">
       <span><span class="badge bR">km</span> Lauf</span><span><span class="badge bA">A</span> <span class="badge bB">B</span> Kraft</span>
-      <span class="st done">✓ erledigt</span><span class="st miss">fällig</span><span><span class="lgaway"></span> nicht zuhause</span>
+      <span class="st done">✓ erledigt</span><span class="st miss">fällig</span><span><span class="lgaway"></span> nicht in Wien</span>
     </div>
   </div>
   <div class="card">
-    <h2 style="margin-bottom:4px">Nicht zuhause</h2>
-    <div class="small t2">In diesem Zeitraum wird jedes Krafttraining durch einen kurzen, lockeren Lauf ersetzt.</div>
+    <h2 style="margin-bottom:4px">Nicht in Wien</h2>
+    <div class="small t2">Krafttraining geht nur in Wien. In diesem Zeitraum wird es durch kurze, lockere Läufe ersetzt, und es gilt das Wetter vor Ort.</div>
     <div class="row" style="margin-top:10px;align-items:flex-end">
       <label class="f">Von <input type="date" id="awFrom"></label>
       <label class="f">Bis (letzter Tag unterwegs) <input type="date" id="awTo"></label>
+      <label class="f">Ort <select id="awPlace"><option value="w">Weiden am See</option><option value="o">Anderer Ort</option></select></label>
+      <label class="f" id="awOther" style="display:none">Ortsname <input id="awName" placeholder="z. B. Graz"></label>
       <button class="primary" id="btnAway">Hinzufügen</button>
     </div>
     <div id="awList"></div>
+  </div>
+  <div class="card">
+    <h2 style="margin-bottom:4px">Wetter</h2>
+    <div class="small t2">Bei schlechtem Wetter tauscht der Plan Laufen gegen Kraft oder einen anderen Tag, wenn die Erholung dabei passt. Bewertet werden die nächsten 5 Tage zur üblichen Laufzeit (werktags 17–20 Uhr, sonst 10–17 Uhr).</div>
+    <div class="row" style="margin-top:10px;align-items:flex-end">
+      <label class="row small" style="min-height:40px"><input type="checkbox" id="wxOn" style="min-height:0;width:20px;height:20px"> Wetter berücksichtigen</label>
+      <label class="f">Zu kalt ab gefühlt (°C) <select id="wxCold"><option value="0">0°</option><option value="-3">−3°</option><option value="-5">−5°</option><option value="-8">−8°</option><option value="-10">−10°</option><option value="-15">−15°</option></select></label>
+      <label class="f">Zu nass ab <select id="wxRain"><option value="0.3">leichtem Regen (0,3 mm/h)</option><option value="1">mäßigem Regen (1 mm/h)</option><option value="2.5">starkem Regen (2,5 mm/h)</option></select></label>
+    </div>
+    <div class="small muted" style="margin-top:8px" id="wxState"></div>
   </div>
   <div class="card" id="dayBox" style="display:none"></div>
   <div class="card"><div class="cal" id="cal"></div></div>
@@ -343,7 +370,7 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
     <div class="row" style="margin-top:12px">
       <button class="primary" id="btnBackup" style="flex:1">Backup in iCloud sichern</button>
     </div>
-    <p class="small t2">Öffnet das Teilen-Menü → <b>„In Dateien sichern“</b> → <b>iCloud Drive</b> wählen (z. B. Ordner „Training“). Enthalten sind Krafttraining, Läufe, Abwesenheiten und Verschiebungen. Gleichnamige Datei von heute einfach ersetzen.</p>
+    <p class="small t2">Öffnet das Teilen-Menü → <b>„In Dateien sichern“</b> → <b>iCloud Drive</b> wählen (z. B. Ordner „Training“). Enthalten sind Krafttraining, Läufe samt Strecken und Verläufen, Abwesenheiten und Verschiebungen. Gleichnamige Datei von heute einfach ersetzen.</p>
   </div>
   <div class="card">
     <h2>Backup wiederherstellen / importieren</h2>
@@ -358,7 +385,9 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
   <div class="card small t2">
     <h3>Wo liegen meine Daten?</h3>
     <ul style="margin:4px 0 0;padding-left:18px">
-      <li>Direkt auf diesem iPhone im Speicher der App (funktioniert offline, nichts wird an einen Server geschickt).</li>
+      <li>Direkt auf diesem iPhone im Speicher der App (funktioniert offline, deine Trainingsdaten werden an keinen Server geschickt).</li>
+      <li>Öffnest du die Karte eines Laufs, lädt die App den Kartenausschnitt von OpenStreetMap. Dort ist also sichtbar, welche Gegend du ansiehst, aber weder Strecke noch Zeiten oder Puls.</li>
+      <li>Für das Wetter fragt die App Open-Meteo nach Wien und dem Ort deiner Abwesenheit. Übertragen wird nur der Ort.</li>
       <li>Das Backup ist eine Datei in deinem iCloud Drive – damit sind die Daten auch bei Handywechsel oder Löschen der App sicher.</li>
       <li><b>Achtung:</b> Wird das App-Symbol vom Home-Bildschirm gelöscht, löscht iOS auch die App-Daten. Dann einfach das letzte Backup importieren.</li>
       <li>Speicherschutz: <span id="persistState">wird geprüft…</span></li>
@@ -377,7 +406,8 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
       <li><b>Entlastungswochen</b> sind 4, 8 und 12. In Woche 14 gibt es nur eine leichte Krafteinheit, in Woche 15 keine.</li>
       <li><b>Versäumt?</b> Das Training rutscht auf den nächsten Tag weiter, bis du es machst, und der Rest der Woche ordnet sich neu. Wird es zu eng, entfällt zuerst ein lockerer Lauf. Der lange Lauf rutscht höchstens bis Dienstag, weil der Renntag fix ist. Was am Sonntag noch offen ist, wird nicht angehäuft. Bei Kraft geht es mit der versäumten Einheit weiter.</li>
       <li><b>Vorziehen:</b> Unter „Heute“ oder im Kalender ein Training auf heute legen, oder einfach eintragen, was du gemacht hast. Der Plan passt sich an.</li>
-      <li><b>Nicht zuhause?</b> Zeitraum im Kalender eintragen. Kraft wird dann durch kurze, lockere Läufe ersetzt. Sind es zwei in einer Woche, entfällt der lockere Samstagslauf.</li>
+      <li><b>Wetter:</b> Bei starkem Regen oder großer Kälte rückt Kraft vor oder der Lauf auf einen besseren Tag. Die Zahl der Einheiten pro Woche bleibt gleich, Kraft liegt nicht vor einem harten Lauf, und nach spätestens 6 Trainingstagen kommt ein Ruhetag.</li>
+      <li><b>Nicht in Wien?</b> Zeitraum im Kalender eintragen. Kraft wird dann durch kurze, lockere Läufe ersetzt. Sind es zwei in einer Woche, entfällt der lockere Samstagslauf.</li>
       <li><b>Müde, krank oder Schmerzen:</b> Tempolauf durch lockeren Lauf oder Pause ersetzen. Bei Fieber gar nicht trainieren.</li>
     </ul>
     <h3>Deine Lauftempos</h3>
@@ -607,6 +637,41 @@ let sessions = [];       // {id,date,wo,entries:{exId:[{r,kg}]},note}
 let mode="loading";
 const LS_KEY="kh_training_v1";
 
+/* ===================== Wetter (Open-Meteo) =====================
+   Bewertet wird das beste 2-Stunden-Fenster zur üblichen Laufzeit: werktags 17–20 Uhr, am Wochenende,
+   an Feiertagen und unterwegs 10–17 Uhr. Nur die nächsten 5 Tage zählen für die Planung. */
+const WIEN={n:"Wien",lat:48.21,lon:16.37}, WEIDEN={n:"Weiden am See",lat:47.92,lon:16.87};
+const HOLI=["2027-01-01","2027-01-06","2027-03-29"], WXDAYS=5;
+let wx=null, wxBusy=false, wxCache={};
+const awayAt=ds=>(settings.away||[]).find(a=>ds>=a.from&&ds<=a.to);
+const placeOn=ds=>{ const a=awayAt(ds); return a?(a.p||WEIDEN):WIEN; };
+const wxKey=p=>p.lat+","+p.lon;
+const wxLim=()=>({on:true,cold:-5,rain:1,...(settings.wx||{})});
+function wxDay(ds){
+  const now=new Date(), t=todayS(), n=dd(ds,t); if(!wx||n<0||n>WXDAYS||Date.now()-wx.at>36*3600000) return null;
+  const ck=ds+"|"+now.getHours(); if(wxCache[ck]!==undefined) return wxCache[ck];
+  const p=placeOn(ds), H=p.lat!==undefined&&wx.places[wxKey(p)], g=parseD(ds).getDay(), free=g===0||g===6||HOLI.includes(ds)||!!awayAt(ds), L=wxLim(); let best=null;
+  if(H) for(let h=free?10:17;h<(free?17:20);h++){ if(ds===t&&h<now.getHours()) continue;
+    const a=H[ds+"T"+pad(h+1)], b=H[ds+"T"+pad(h+2)]||a, s=H[ds+"T"+pad(h)]||a; if(!a) continue;   // Niederschlag gilt jeweils für die Stunde davor
+    const rain=Math.max(a[2],b[2]), feel=Math.min(s[1],a[1],b[1]), gust=Math.max(a[4],b[4]), sev=[a[3],b[3]].some(c=>c>=95||[56,57,66,67,75,86].includes(c));
+    const why=[sev&&([a[3],b[3]].some(c=>c>=95)?"Gewitter":[a[3],b[3]].some(c=>c===75||c===86)?"starker Schneefall":"gefrierender Regen"),rain>=L.rain&&!sev&&"starker "+(a[3]>=71&&a[3]<=77||a[3]>=85&&a[3]<=86?"Schneefall":"Regen"),feel<=L.cold&&"sehr kalt",gust>=75&&"Sturm"].filter(Boolean);
+    const o={h,rain,feel:Math.round(feel),temp:Math.round(s[0]),code:Math.max(a[3],b[3]),why,bad:why.length>0,place:p.n}, c=(o.bad?1000:0)+rain*20-Math.min(feel,15); if(!best||c<best.c) best={...o,c}; }
+  return wxCache[ck]=best;
+}
+const wxBad=ds=>{ if(!wxLim().on) return false; const w=wxDay(ds); return !!(w&&w.bad); };
+const wxIcon=c=>c>=95?"⛈️":c>=71&&c<=77||c===85||c===86?"🌨️":c>=61||c===56||c===57?"🌧️":c>=51?"🌦️":c>=45?"🌫️":c===3?"☁️":c>=1?"⛅":"☀️";
+const wxText=(w,long)=>`${wxIcon(w.code)} ${w.temp}°${long?` (gefühlt ${w.feel}°)`:""}${w.rain>=.1?` · ${fmtN(w.rain)} mm/h`:long?" · trocken":""}`;
+async function loadWx(force){
+  if(wxBusy||!wxLim().on||!navigator.onLine) return; const t=todayS(), ps=[WIEN]; for(let i=0;i<=WXDAYS;i++){ const p=placeOn(addD(t,i)); if(p.lat!==undefined&&!ps.some(q=>wxKey(q)===wxKey(p))) ps.push(p); }
+  if(!force&&wx&&Date.now()-wx.at<3600000&&ps.every(p=>wx.places[wxKey(p)])) return;
+  wxBusy=true;
+  try{ const places={}; for(const p of ps){ const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,apparent_temperature,precipitation,weather_code,wind_gusts_10m&timezone=Europe%2FVienna&forecast_days=7`); if(!r.ok) throw new Error(r.status); const h=(await r.json()).hourly, o={}; h.time.forEach((x,i)=>{ const v=[h.temperature_2m[i],h.apparent_temperature[i],h.precipitation[i]||0,h.weather_code[i]||0,h.wind_gusts_10m[i]||0]; if(typeof v[0]==="number"&&typeof v[1]==="number"&&isDay(x.slice(0,10))) o[x.slice(0,13)]=v.map(Number); }); places[wxKey(p)]=o; }
+    wx={at:Date.now(),places}; wxCache={}; idbSet("wx",wx).catch(()=>{}); renderAll();
+  }catch(e){ /* ohne Wetter gilt der normale Plan */ } finally{ wxBusy=false; }
+}
+/* Belastung: letzte 7 Tage gegen den Schnitt der 4 Wochen davor */
+function loadHint(){ const t=todayS(), v=runs.filter(r=>!r.hidden&&r.date<=t), s=(a,b)=>v.filter(r=>{ const n=dd(t,r.date); return n>=a&&n<b; }).reduce((x,r)=>x+r.km,0), a=s(0,7), c=s(7,35)/4; return a>15&&c>5&&a>c*1.5?`<div class="small" style="margin-top:6px"><span class="pill warn">Viel in kurzer Zeit</span> ${fmtN(a)} km in 7 Tagen, zuletzt waren es ${fmtN(c)} km pro Woche. Den nächsten Lauf locker halten oder kürzen.</div>`:""; }
+
 /* ===================== Dynamische Planung =====================
    Jede Einheit ist ein Eintrag mit festem Ursprungstag (src). Versäumtes rutscht auf die nächsten freien Tage
    derselben Woche, der lange Lauf auch noch auf Montag/Dienstag. Vorziehen und Tauschen: settings.moves[Tag] = src.
@@ -633,8 +698,9 @@ const isHard=x=>!!x&&x.k==="run"&&x.t!=="e";
 const DROPCOST=x=>x.opt?2:x.k==="kraft"?14:x.t==="e"?7:x.t==="l"?30:14;
 
 let PL=null;
-function planState(){ const t=todayS(); if(!PL||PL.t!==t) PL=computePlan(t); return PL; }
-function computePlan(t){
+function planState(){ const t=todayS(); if(!PL||PL.t!==t){ PL=computePlan(t,true); const b=PL.wx?computePlan(t,false):null; PL.all.forEach((s,i)=>{ s.wx=!!(b&&s.day&&!s.pin&&b.all[i].day!==s.day); }); } return PL; }
+function computePlan(t,useWx){
+  const wet=d=>!!useWx&&d!==RACE&&wxBad(d); let anyWx=false;
   const st=new Map(ITEMS.map(x=>[x.src,{x,done:null,day:null,skip:!!(settings.skip||{})[x.src],drop:false}]));
   const all=[...st.values()], open=s=>!s.done&&!s.skip, moves=settings.moves||{};
   /* 1. Absolviertes den geplanten Einheiten zuordnen */
@@ -670,25 +736,26 @@ function computePlan(t){
     let its=all.filter(s=>s.x.w===w&&open(s)&&!s.day);
     if(w===cw&&w>0&&w<15){ const l=all.find(s=>s.x.w===w-1&&s.x.t==="l"&&open(s)&&!s.day);
       if(l&&days.some(d=>dd(d,l.x.src)<=2)){ its.forEach(s=>{ if(s.x.t==="e") s.drop=true; }); its=[l,...its.filter(s=>!s.drop)]; } }
-    if(its.every(s=>days.includes(s.x.src))&&days.every(d=>!(at(addD(d,-1))&&day[addD(d,-1)]&&day[addD(d,-1)].pin)&&!(day[addD(d,1)]&&day[addD(d,1)].pin))) its.forEach(s=>{ s.day=s.x.src; day[s.day]=s; });
-    else solveWeek(its,days,t,at,w).forEach((d,i)=>{ const s=its[i]; if(d){ s.day=d; day[d]=s; } else s.drop=true; });
+    if(its.every(s=>days.includes(s.x.src))&&days.every(d=>!(at(addD(d,-1))&&day[addD(d,-1)]&&day[addD(d,-1)].pin)&&!(day[addD(d,1)]&&day[addD(d,1)].pin))&&!its.some(s=>eff(s.x,s.x.src).k==="run"&&wet(s.x.src))) its.forEach(s=>{ s.day=s.x.src; day[s.day]=s; });
+    else { if(days.some(wet)) anyWx=true; solveWeek(its,days,t,at,w,wet).forEach((d,i)=>{ const s=its[i]; if(d){ s.day=d; day[d]=s; } else s.drop=true; }); }
     /* zwei Ersatzläufe in einer Woche: lockerer Samstagslauf entfällt */
     if(all.filter(s=>s.x.w===w&&s.x.k==="kraft"&&!s.skip&&(s.day?isAway(s.day):s.by==="run")).length>1) all.forEach(s=>{ if(s.x.w===w&&s.x.opt&&s.day&&!s.pin){ delete day[s.day]; s.day=null; s.drop=true; } });
   }
   /* 3. Ersatzläufe: der erste der Woche 4 km, der zweite 3 km */
   for(let w=0;w<WEEKS;w++) all.filter(s=>s.x.w===w&&s.x.k==="kraft"&&!s.skip&&(s.done?s.by==="run":s.day&&isAway(s.day))).sort((a,b)=>(a.done||a.day)<(b.done||b.day)?-1:1).forEach((s,i)=>{ s.subKm=i?3:4; });
-  return {t,all,st,day,doneOn};
+  return {t,all,st,day,doneOn,wx:anyWx};
 }
 function eff(x,d){ return x.k==="kraft"&&isAway(d)?{k:"run",t:"e"}:x; }
 /* Beste Verteilung einer Woche: alle Möglichkeiten durchgehen, teure früh abbrechen */
-function solveWeek(its,days,t,at,w){
+function solveWeek(its,days,t,at,w,wet){
   const ord=its.map((s,i)=>i).sort((a,b)=>DROPCOST(its[b].x)-DROPCOST(its[a].x)), cur=its.map(()=>null), use={};
-  let best=1e9, res=cur.slice();
+  let best=1e9, res=cur.slice(); const wetAny=days.some(wet);   // Wetter allein lässt keine Einheit ausfallen
   const chk=[...new Set(days.flatMap(d=>[addD(d,-1),d]))];
-  const pair=(a,b)=>!a||!b?0:a.k==="kraft"&&isHard(b)?12:a.k==="kraft"&&b.k==="kraft"?8:isHard(a)&&isHard(b)?10:0;
+  const pair=(a,b)=>!a||!b?0:a.k==="kraft"&&isHard(b)?40:a.k==="kraft"&&b.k==="kraft"?40:isHard(a)&&isHard(b)?40:0;
   const leaf=c=>{
     const g=d=>use[d]!==undefined?eff(its[use[d]].x,d):at(d);
     for(const d of chk){ c+=pair(g(d),g(addD(d,1))); if(c>=best) return; }
+    let run=0; for(let i=-6,m=days.length?addD(days[days.length-1],1):t;i<=dd(m,days[0]||t);i++){ run=g(addD(days[0]||t,i))?run+1:0; if(run>6) c+=8; }   // spätestens nach 6 Trainingstagen ein Ruhetag
     for(let i=0;i<its.length;i++) for(let j=i+1;j<its.length;j++) if(cur[i]&&cur[j]&&(its[i].x.src<its[j].x.src)!==(cur[i]<cur[j])) c+=1.5;
     if(c<best){ best=c; res=cur.slice(); }
   };
@@ -699,13 +766,13 @@ function solveWeek(its,days,t,at,w){
       if(x.t==="r"&&d!==RACE) continue; if(x.t!=="r"&&d===RACE) continue;
       if(w===15&&x.t!=="r"&&(d===addD(RACE,-1)||(isHard(x)&&d>addD(RACE,-3)))) continue;
       if(x.t==="l"&&x.w<w&&dd(d,x.src)>2) continue;
-      cur[i]=d; use[d]=i; go(n+1,c+(x.src<t?1.5*dd(d,t):Math.abs(dd(d,x.src)))); delete use[d]; cur[i]=null; }
-    if(x.t!=="r") go(n+1,c+DROPCOST(x));
+      cur[i]=d; use[d]=i; go(n+1,c+(x.src<t?1.5*dd(d,t):Math.abs(dd(d,x.src)))+(wet(d)&&eff(x,d).k==="run"?(x.opt?1.9:isHard(x)?9:6.9):0)); delete use[d]; cur[i]=null; }
+    if(x.t!=="r") go(n+1,c+DROPCOST(x)+(wetAny&&!x.opt?22:0));
   };
   go(0,0); return res;
 }
 /* Was steht an einem Tag? Ab heute: der Plan. Vergangenheit: nur, was gemacht wurde. */
-function planOf(s,d){ const x=s.x; if(!(x.k==="kraft"&&(s.done?s.by==="run":isAway(d)))) return {...x,late:!s.done&&x.src<todayS()}; return {k:"run",t:"e",km:s.subKm||4,d:"Ersatz für Kraft, ganz locker",sub:true,src:x.src,w:x.w}; }
+function planOf(s,d){ const x=s.x; if(!(x.k==="kraft"&&(s.done?s.by==="run":isAway(d)))) return {...x,late:!s.done&&x.src<todayS(),wx:s.wx}; return {k:"run",t:"e",km:s.subKm||4,d:"Ersatz für Kraft, ganz locker",sub:true,src:x.src,w:x.w,wx:s.wx}; }
 function planOn(ds){ const P=planState(), s=(P.doneOn[ds]||[])[0]||P.day[ds]; return s?planOf(s,ds):null; }
 const isSub=ds=>{ const p=planOn(ds); return !!(p&&p.sub); };
 /* Kraft: A und B wechseln ab der letzten absolvierten Einheit. */
@@ -764,15 +831,17 @@ async function loadState(){
 }
 async function initStore(){
   await loadState();
+  try{ details=cleanDetails(await idbGet("details")); }catch(e){}
+  try{ const w=await idbGet("wx"); if(w&&w.places) wx=w; }catch(e){}
   mode="local";
   try{ if(navigator.storage&&navigator.storage.persist){ const p=await navigator.storage.persisted() || await navigator.storage.persist(); $("#persistState").textContent=p?"dauerhaft geschützt ✓":"vom System verwaltet (regelmäßig Backup machen)"; } else $("#persistState").textContent="nicht abfragbar"; }catch(e){ $("#persistState").textContent="nicht abfragbar"; }
-  renderAll(); backupBanner();
+  renderAll(); backupBanner(); loadWx();
 }
 async function markChanged(){ PL=null; meta.changedSinceBackup=true; await persist(); backupBanner(); }
 async function putSession(s){ sessions=sessions.filter(x=>x.id!==s.id).concat([s]); await markChanged(); renderAll(); }
 async function delSession(id){ sessions=sessions.filter(x=>x.id!==id); await markChanged(); renderAll(); }
 async function putRun(r){ runs=runs.filter(x=>x.id!==r.id).concat([r]); await markChanged(); renderAll(); }
-async function delRun(r){ if(r.src==="garmin") return putRun({...r,hidden:true}); runs=runs.filter(x=>x.id!==r.id); await markChanged(); renderAll(); }   // Garmin-Läufe bleiben gemerkt, sonst holt der nächste Import sie zurück
+async function delRun(r){ if(details[r.id]){ delete details[r.id]; saveDetails().catch(()=>{}); } if(r.src==="garmin") return putRun({...r,hidden:true}); runs=runs.filter(x=>x.id!==r.id); await markChanged(); renderAll(); }   // Garmin-Läufe bleiben gemerkt, sonst holt der nächste Import sie zurück
 async function putSettings(){ await markChanged(); renderAll(); }
 
 function daysSince(iso){ return iso? Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/86400000)) : null; }
@@ -785,7 +854,7 @@ function backupBanner(){
   else if(meta.changedSinceBackup && (d===null || d>=7)) banner(`Dein letztes Backup ist ${d===null?"noch nicht erstellt":d+" Tage alt"}. <a href="#backup">Jetzt in iCloud sichern</a>`,"warn");
   else banner("");
 }
-function backupJson(){ return JSON.stringify({app:"kh-training",version:2,exported:new Date().toISOString(),settings,sessions,runs},null,1); }
+function backupJson(){ return JSON.stringify({app:"kh-training",version:3,exported:new Date().toISOString(),settings,sessions,runs,details}); }
 $("#btnBackup").onclick=async()=>{
   const name=`training-backup-${todayS()}.json`, json=backupJson();
   const file=new File([json],name,{type:"application/json"});
@@ -795,6 +864,110 @@ $("#btnBackup").onclick=async()=>{
     meta.lastBackup=new Date().toISOString(); meta.changedSinceBackup=false; await persist(); backupBanner(); toast("Backup erstellt ✓");
   }catch(e){ if(e&&e.name==="AbortError") toast("Backup abgebrochen"); else toast("Backup fehlgeschlagen: "+(e&&e.message||e)); }
 };
+/* ===================== Laufdetails: Garmin-Originaldatei (FIT, auch gezippt) lesen ===================== */
+let details={};   // Lauf-ID -> Verlauf (stark verkleinert), eigener Eintrag im Gerätespeicher
+async function saveDetails(){ try{ await idbSet("details",details); }catch(e){ throw new Error("Laufdetails konnten nicht gespeichert werden"); } }
+function readFit(buf){
+  const v=new DataView(buf), u=new Uint8Array(buf), hs=u[0], end=Math.min(u.length,hs+v.getUint32(4,true));
+  if(u.length<14||String.fromCharCode(...u.subarray(8,12))!==".FIT") throw new Error("Keine FIT-Datei");
+  const T={0:[1,"getUint8",255],1:[1,"getInt8",127],2:[1,"getUint8",255],0x83:[2,"getInt16",32767],0x84:[2,"getUint16",65535],0x85:[4,"getInt32",2147483647],0x86:[4,"getUint32",4294967295],0x0A:[1,"getUint8",0],0x8B:[2,"getUint16",0],0x8C:[4,"getUint32",0],0x0D:[1,"getUint8",255]};
+  const defs={}, out={18:[],19:[],20:[],21:[]}; let p=hs, last=0;
+  while(p<end){
+    const h=u[p++]; let l=h&15, ts=null;
+    if(h&0x80){ l=(h>>5)&3; const o=h&31; last+=(o-(last&31)+32)&31; ts=last; }
+    else if(h&0x40){ const le=!u[p+1], num=v.getUint16(p+2,le), n=u[p+4]; p+=5; const f=[]; for(let i=0;i<n;i++,p+=3) f.push([u[p],u[p+1],u[p+2]]); let dev=0; if(h&0x20){ const m=u[p++]; for(let i=0;i<m;i++,p+=3) dev+=u[p+1]; } defs[l]={num,le,f,dev}; continue; }
+    const d=defs[l]; if(!d) throw new Error("FIT-Datei beschädigt");
+    const m={}, keep=out[d.num];
+    for(const [id,size,bt] of d.f){ const t=T[bt]; if(p+size>u.length) throw new Error("FIT-Datei unvollständig"); if(t&&size>=t[0]&&(keep||id===253)){ const x=v[t[1]](p,d.le); if(x!==t[2]) m[id]=x; } p+=size; }
+    p+=d.dev; if(ts!==null) m[253]=ts; else if(m[253]) last=m[253];
+    if(keep) keep.push(m);
+  }
+  return out;
+}
+const HRZ=[[0,145,"Locker","unter 145"],[145,155,"Mäßig","145–154"],[155,165,"HM-Bereich","155–164"],[165,999,"Schwelle","ab 165"]];
+function encLine(pts){ let o="",a=0,b=0; const e=n=>{ n=n<0?~(n<<1):n<<1; while(n>=32){ o+=String.fromCharCode((32|(n&31))+63); n>>=5; } o+=String.fromCharCode(n+63); }; pts.forEach(([x,y])=>{ x=Math.round(x*1e5); y=Math.round(y*1e5); e(x-a); e(y-b); a=x; b=y; }); return o; }
+function decLine(s){ const r=[]; let i=0,a=0,b=0; const g=()=>{ let n=0,k=0,c; do{ c=s.charCodeAt(i++)-63; n|=(c&31)<<k; k+=5; }while(c>=32&&i<s.length); return n&1?~(n>>1):n>>1; }; while(i<s.length){ a+=g(); b+=g(); r.push([a/1e5,b/1e5]); } return r; }
+/* Sekundendaten -> höchstens 700 Punkte, Kilometerzeiten, Runden, Pulsbereiche */
+function fitDetail(buf){
+  const f=readFit(buf), ses=f[18][0]||{}, rec=f[20].filter(r=>r[253]); if(rec.length<30) throw new Error("Zu wenige Messpunkte");
+  if(ses[5]!==undefined&&ses[5]!==1) return {sport:ses[5]};
+  /* Uhr angehalten: Pausen aus der Zeit herausrechnen */
+  const pau=[]; let st=null; f[21].forEach(e=>{ if(e[0]!==0) return; if(e[1]===1||e[1]===4){ if(st===null) st=e[253]; } else if(e[1]===0&&st!==null){ if(e[253]>st) pau.push([st,e[253]]); st=null; } });
+  const t0=ses[2]||rec[0][253], tt=x=>pau.reduce((a,[s,e])=>a-Math.max(0,Math.min(x,e)-s),x-t0);
+  let D=0; const R=rec.map(r=>{ if(r[5]!==undefined) D=Math.max(D,r[5]/100); return {t:Math.max(0,tt(r[253])),d:D,h:r[3]||0,a:r[78]!==undefined?r[78]/5-500:r[2]!==undefined?r[2]/5-500:null,c:r[4]?r[4]*2+(r[53]?r[53]/64:0):0,g:r[0]!==undefined&&r[1]!==undefined?[r[0]*180/2147483648,r[1]*180/2147483648]:null}; });
+  const dur=R[R.length-1].t, n=Math.max(20,Math.min(700,Math.ceil(dur/5))), avg=(l,k)=>{ const x=l.map(q=>q[k]).filter(q=>q); return x.length?x.reduce((a,b)=>a+b,0)/x.length:0; };
+  const o={v:1,d:[],h:[],s:[],a:[],c:[],km:[],laps:[],z:HRZ.map(()=>0)}, line=[]; let j=0, pt=0, pd=0, g=(R.find(r=>r.g)||{}).g;
+  for(let i=1;i<=n;i++){ const lim=dur*i/n, b=[]; while(j<R.length&&(R[j].t<=lim||i===n)) b.push(R[j++]); if(!b.length) continue; const e=b[b.length-1];
+    const v=e.t>pt?(e.d-pd)/(e.t-pt):0; o.d.push(Math.round(e.d)); o.h.push(Math.round(avg(b,"h"))); o.s.push(Math.round(v*100)); o.a.push(Math.round(avg(b,"a")*10)/10); o.c.push(Math.round(avg(b,"c"))); g=e.g||g; if(g) line.push(g); pt=e.t; pd=e.d; }
+  if(line.length===o.d.length) o.p=encLine(line);
+  for(let i=1;i<R.length;i++){ const dt=R[i].t-R[i-1].t, h=R[i].h; if(h&&dt>0&&dt<30) o.z[HRZ.findIndex(z=>h>=z[0]&&h<z[1])]+=dt; } o.z=o.z.map(Math.round);
+  let a=0, ta=0; for(let k=1000;;k+=1000){ const l=Math.min(k,D), i=R.findIndex(r=>r.d>=l); if(i<0) break; const q=R[i], w=R[Math.max(0,i-1)], t=q.d>w.d?w.t+(q.t-w.t)*(l-w.d)/(q.d-w.d):q.t, last=k>=D, te=last?dur:t; if(l-(k-1000)>50) o.km.push([Math.round(l-(k-1000)),Math.round(te-ta),Math.round(avg(R.slice(a,i+1),"h"))]); a=i; ta=te; if(last) break; }
+  /* Runden gleicher Art hintereinander zusammenfassen: Einlaufen, Intervall, Trabpause … */
+  f[19].forEach(l=>{ const m=(l[9]||0)/100, s=(l[8]||l[7]||0)/1000, k=l[23]??0, p=o.laps[o.laps.length-1]; if(m<15||s<8) return; if(p&&p[0]===k){ p[3]=Math.round((p[3]*p[2]+(l[15]||0)*s)/(p[2]+s)); p[1]+=m; p[2]+=s; p[4]=Math.max(p[4],l[16]||0); } else o.laps.push([k,m,s,l[15]||0,l[16]||0]); });
+  o.laps=o.laps.length>2?o.laps.map(l=>l.map(Math.round)):[]; if(ses[22]) o.up=ses[22];
+  return {sport:1,start:ymd(new Date((t0+631065600)*1000)),km:D/1000,detail:o};
+}
+async function unzipFit(buf){
+  const v=new DataView(buf), u=new Uint8Array(buf); if(v.getUint32(0,true)!==0x04034b50) return [{name:"",buf}];
+  let e=u.length-22; while(e>=0&&v.getUint32(e,true)!==0x06054b50) e--; if(e<0) throw new Error("ZIP-Datei unvollständig");
+  const out=[]; let p=v.getUint32(e+16,true);
+  for(let i=v.getUint16(e+10,true);i>0;i--){ if(v.getUint32(p,true)!==0x02014b50) break; const m=v.getUint16(p+10,true), cs=v.getUint32(p+20,true), nl=v.getUint16(p+28,true), lo=v.getUint32(p+42,true), name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));
+    if(/\.fit$/i.test(name)){ const s=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true), raw=buf.slice(s,s+cs); out.push({name,buf:m===0?raw:await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()}); }
+    p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true); }
+  return out;
+}
+/* Datei dem passenden Lauf zuordnen: über die Garmin-Nummer im Namen, sonst Datum und Kilometer */
+async function addFit(buf,fname){
+  const n=[]; for(const f of await unzipFit(buf)){ const x=fitDetail(f.buf); if(x.sport!==1) continue;
+    const no=(String(f.name+" "+(fname||"")).match(/\d{9,}/)||[])[0], c=runs.filter(r=>!r.hidden&&r.date===x.start&&Math.abs(r.km-x.km)<=Math.max(.15,x.km*.04)).sort((a,b)=>Math.abs(a.km-x.km)-Math.abs(b.km-x.km)), r=runs.find(q=>q.id==="g"+no)||c[0];
+    if(r&&!r.hidden){ details[r.id]=x.detail; n.push(r.id); } }
+  return n;
+}
+const b64buf=s=>{ const b=atob(s.replace(/[^A-Za-z0-9+/=]/g,"")), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u.buffer; };
+function cleanDetails(o){ const r={}, ns=(a,m)=>Array.isArray(a)&&a.length<=m&&a.every(x=>typeof x==="number"&&isFinite(x)), nn=(a,m)=>Array.isArray(a)&&a.length<=m&&a.every(x=>ns(x,6));
+  Object.entries(o&&typeof o==="object"?o:{}).forEach(([k,x])=>{ if(okId(k)&&x&&["d","h","s","a","c"].every(q=>ns(x[q],1000)&&x[q].length===x.d.length)&&x.d.length>1&&nn(x.km,300)&&nn(x.laps,300)&&ns(x.z,4)) r[k]={v:1,d:x.d,h:x.h,s:x.s,a:x.a,c:x.c,km:x.km,laps:x.laps,z:x.z,...(typeof x.p==="string"&&/^[?-~]+$/.test(x.p)?{p:x.p}:{}),...(num(x.up)?{up:num(x.up)}:{})}; }); return r; }
+
+/* ===================== Laufdetails: Ansicht ===================== */
+let lmap=null, lmark=null;
+const LAPN=["Belastung","Pause","Einlaufen","Auslaufen","Trabpause","Belastung"];
+const pct=(a,b)=>Math.max(3,Math.round(100*a/b));
+function closeRun(){ if(lmap){ lmap.remove(); lmap=lmark=null; } ["dT","dH","dA","dC"].forEach(k=>{ if(charts[k]){ charts[k].destroy(); delete charts[k]; } }); }
+function renderRun(id){
+  closeRun(); const r=runs.find(x=>x.id===id&&!x.hidden), el=$("#runDetail"); if(!r){ el.innerHTML='<div class="card muted">Diesen Lauf gibt es nicht mehr. <a href="#laufen">Zu den Läufen</a></div>'; return; }
+  const D=details[id], x=r.x||{}, all=runs.filter(q=>!q.hidden).sort((a,b)=>a.date<b.date?-1:1), i=all.indexOf(r), up=x.el||(D&&D.up);
+  const tiles=[[fmtN(Math.round(r.km*10)/10)+" km","Strecke"],[hms(r.sec),"Dauer"],[fmtP(r.sec,r.km).replace("/km",""),"min/km"],r.hr&&[Math.round(r.hr),"Ø Puls"+(r.max?`, max. ${Math.round(r.max)}`:"")],up&&[Math.round(up)+" m","Anstieg"],x.cad&&[Math.round(x.cad),"Schritte pro Minute"],x.pw&&[Math.round(x.pw)+" W","Ø Leistung"],x.kcal&&[Math.round(x.kcal),"Kalorien"],x.load&&[Math.round(x.load),"Trainingslast (Garmin)"],x.te&&[fmtN(x.te)+(x.ta?` / ${fmtN(x.ta)}`:""),"Trainingseffekt aerob"+(x.ta?" / anaerob":"")],x.vo2&&[Math.round(x.vo2),"VO₂max (Garmin)"]].filter(Boolean);
+  let h=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><a href="#laufen" class="filebtn" style="text-decoration:none;color:inherit">‹ Alle Läufe</a><span class="row" style="gap:6px">${i>0?`<a class="filebtn" style="text-decoration:none;color:inherit" href="#lauf/${esc(all[i-1].id)}">Früher</a>`:""}${i<all.length-1?`<a class="filebtn" style="text-decoration:none;color:inherit" href="#lauf/${esc(all[i+1].id)}">Später</a>`:""}</span></div>
+   <div class="card"><div class="small t2">${fmtD(r.date)}${x.loc?` · ${esc(x.loc)}`:""}</div><h2 style="margin:2px 0 6px">${esc(r.name||"Lauf")}</h2>${verdict(r)}</div>
+   <div class="tiles rt">${tiles.map(t=>`<div class="tile"><div class="v">${t[0]}</div><div class="l">${t[1]}</div></div>`).join("")}</div>`;
+  if(!D) h+=`<div class="card"><h2>Karte und Verläufe</h2><div class="t2">${r.src==="garmin"?"Für diesen Lauf fehlt noch die Originaldatei von Garmin. Führ den erweiterten Kurzbefehl aus und tippe unter „Läufe“ auf „Aus Zwischenablage einfügen“. Du kannst dort auch eine FIT- oder ZIP-Datei auswählen.":"Von Hand eingetragene Läufe haben keine Strecke und keinen Verlauf."}</div></div>`;
+  else {
+    const box=(c,t,s)=>`<div class="card"><h2>${t}</h2>${s?`<div class="small t2">${s}</div>`:""}<div class="chartbox" style="height:180px"><canvas id="${c}" aria-label="${t}"></canvas></div></div>`;
+    if(D.p) h+=`<div class="card"><h2>Strecke</h2><div id="lmap" aria-label="Karte der Laufstrecke"></div><div class="small muted" style="margin-top:6px">Mit zwei Fingern verschieben und zoomen. Tippst du in ein Diagramm, siehst du die Stelle auf der Karte.</div></div>`;
+    if(D.laps.length){ let n=0; const best=Math.min(...D.laps.map(l=>l[2]/l[1])); h+=`<div class="card"><h2>Abschnitte</h2><div style="overflow-x:auto"><table><thead><tr><th>Teil</th><th class="num">km</th><th class="num">Zeit</th><th class="num">min/km</th><th class="num">Ø Puls</th><th class="num">max.</th></tr></thead><tbody>${D.laps.map(l=>{ const w=l[0]===0||l[0]===5; return `<tr${w?' style="background:var(--accent-soft)"':""}><td>${LAPN[l[0]]||"Abschnitt"}${w?" "+(++n):""}</td><td class="num">${(l[1]/1000).toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="num">${hms(l[2])}</td><td class="num">${mp(l[2]/l[1]*1000)}</td><td class="num">${l[3]||"–"}</td><td class="num">${l[4]||"–"}</td></tr>`; }).join("")}</tbody></table></div></div>`; }
+    h+=box("dT","Tempo","min/km, höher ist schneller")+(D.h.some(q=>q)?box("dH","Puls","Schläge pro Minute"):"")+(D.a.some(q=>q)?box("dA","Höhe","Meter"):"")+(D.c.some(q=>q)?box("dC","Schrittfrequenz","Schritte pro Minute"):"");
+    const zs=D.z.reduce((a,b)=>a+b,0); if(zs) h+=`<div class="card"><h2>Zeit in Pulsbereichen</h2>${HRZ.map((z,k)=>`<div class="zr"><span>${z[2]}<br><span class="small muted">${z[3]}</span></span><div class="bar"><div style="width:${100*D.z[k]/zs}%"></div></div><span class="num">${hms(D.z[k])}<br><span class="small muted">${Math.round(100*D.z[k]/zs)} %</span></span></div>`).join("")}<div class="small muted">Grenzen aus deinem Trainingsplan, nicht die Zonen aus Garmin.</div></div>`;
+    if(D.km.length){ const pc=D.km.map(k=>k[1]/k[0]*1000), sl=Math.max(...pc), fa=Math.min(...pc); h+=`<div class="card"><h2>Kilometerzeiten</h2><div class="zr kr small muted"><span>km</span><span>min/km</span><span class="num">Ø Puls</span></div>${D.km.map((k,q)=>`<div class="zr kr"><span>${k[0]<995?fmtN(q+k[0]/1000):q+1}</span><div class="kb"><div style="width:${pct(fa,pc[q])}%">${mp(pc[q])}</div></div><span class="num">${k[2]||"–"}</span></div>`).join("")}<div class="small muted">Langer Balken = schneller Kilometer.</div></div>`; }
+  }
+  el.innerHTML=h; if(!D) return;
+  const pts=D.p?decLine(D.p):null;
+  if(pts&&window.L){ lmap=L.map("lmap",{dragging:!L.Browser.mobile,scrollWheelZoom:false,zoomSnap:.5}); lmap.attributionControl.setPrefix(false);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(lmap);
+    const ln=L.polyline(pts,{color:"#fff",weight:8,opacity:.9}).addTo(lmap); L.polyline(pts,{color:"#d6322a",weight:4}).addTo(lmap); lmap.fitBounds(ln.getBounds(),{padding:[18,18]});
+    const kmMax=D.d[D.d.length-1]/1000, step=kmMax>12?2:1; for(let k=step;k<kmMax;k+=step){ const q=D.d.findIndex(d=>d>=k*1000); if(q>=0) L.marker(pts[q],{interactive:false,icon:L.divIcon({className:"kmm",html:String(k),iconSize:[20,20]})}).addTo(lmap); }
+    const near=lmap.distance(pts[0],pts[pts.length-1])<60; if(!near) L.marker(pts[pts.length-1],{interactive:false,zIndexOffset:900,icon:L.divIcon({className:"kmm end",html:"Z",iconSize:[22,22]})}).addTo(lmap); L.marker(pts[0],{interactive:false,zIndexOffset:1000,icon:L.divIcon({className:"kmm start",html:"S",iconSize:[22,22]})}).addTo(lmap);
+    lmark=L.circleMarker(pts[0],{radius:8,color:"#fff",weight:3,fillColor:"#0b57c4",fillOpacity:1,opacity:0,interactive:false}).addTo(lmap); lmark.setStyle({fillOpacity:0}); }
+  const X=D.d.map(d=>d/1000), sm=(a,w)=>a.map((_,k)=>{ const s=a.slice(Math.max(0,k-w),k+w+1); return s.reduce((p,q)=>p+q,0)/s.length; });
+  const show=k=>{ if(lmark&&pts[k]) lmark.setLatLng(pts[k]).setStyle({opacity:1,fillOpacity:1}); };
+  const line=(key,ys,fmt,label,o={})=>{ if(!$("#"+key)||typeof Chart==="undefined") return; const ac=cssv("--accent");
+    charts[key]=new Chart($("#"+key),{type:"line",data:{datasets:[{label,data:X.map((q,k)=>({x:q,y:ys[k]})),borderColor:ac,backgroundColor:cssv("--accent-soft"),fill:o.fill?"start":false,borderWidth:2,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:ac,spanGaps:false}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,parsing:false,interaction:{mode:"index",intersect:false},onHover:(e,a)=>{ if(a[0]) show(a[0].index); },plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{title:c=>"Kilometer "+c[0].parsed.x.toLocaleString("de-AT",{maximumFractionDigits:2}),label:c=>`${label}: ${fmt(c.parsed.y)}`}}},
+        scales:{x:{type:"linear",min:0,max:X[X.length-1],grid:{display:false},ticks:{color:cssv("--text-2"),maxTicksLimit:9,callback:q=>fmtN(q)}},y:{reverse:!!o.rev,min:o.min,max:o.max,grace:o.grace,grid:{color:cssv("--grid")},border:{display:false},ticks:{color:cssv("--text-2"),stepSize:o.step,maxTicksLimit:6,callback:q=>fmt(q)}}}}}); };
+  const pace=sm(D.s,3).map(s=>s>50?Math.min(720,100000/s):null), pv=pace.filter(q=>q!==null);
+  line("dT",pace,mp,"Tempo",{rev:true,step:60,min:Math.floor((Math.min(...pv)-5)/30)*30,max:Math.ceil((Math.max(...pv)+5)/30)*30});
+  line("dH",D.h.map(q=>q||null),q=>Math.round(q),"Puls",{grace:5}); const am=Math.min(...D.a), aM=Math.max(...D.a), ap=Math.max(2,(10-(aM-am))/2);
+  line("dA",D.a,q=>Math.round(q)+" m","Höhe",{fill:true,min:Math.floor(am-ap),max:Math.ceil(aM+ap)}); line("dC",sm(D.c,2).map(q=>q||null),q=>Math.round(q),"Schritte/min",{grace:5});
+}
+
 /* ===================== Import: Backup, Übergabedatei, Garmin ===================== */
 const isDay=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s), okId=s=>typeof s==="string"&&/^[\w-]{1,80}$/.test(s), num=v=>{ const n=Number(v); return isFinite(n)&&n>0?n:0; };
 const DEFAULTS={rest:90,moves:{},away:[],skip:{},lastSync:0,hist:false};
@@ -802,22 +975,25 @@ function cleanSettings(s){
   const o={...DEFAULTS,...(s&&typeof s==="object"?s:{})}, obj=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};
   o.moves=Object.fromEntries(Object.entries(obj(o.moves)).filter(([a,b])=>isDay(a)&&isDay(b)));
   o.skip=Object.fromEntries(Object.entries(obj(o.skip)).filter(([a,b])=>isDay(a)&&b).map(([a])=>[a,true]));
-  o.away=(Array.isArray(o.away)?o.away:[]).filter(a=>a&&isDay(a.from)&&isDay(a.to)&&a.from<=a.to).map(a=>({from:a.from,to:a.to}));
+  o.away=(Array.isArray(o.away)?o.away:[]).filter(a=>a&&isDay(a.from)&&isDay(a.to)&&a.from<=a.to).map(a=>({from:a.from,to:a.to,...(a.p&&a.p.n?{p:{n:String(a.p.n).slice(0,60),...(isFinite(a.p.lat)&&isFinite(a.p.lon)&&a.p.lat!==null?{lat:Number(a.p.lat),lon:Number(a.p.lon)}:{})}}:{})}));
+  const q=obj(o.wx); o.wx={on:q.on!==false,cold:typeof q.cold==="number"&&isFinite(q.cold)?q.cold:-5,rain:num(q.rain)||1};
   o.lastSync=num(o.lastSync); o.hist=!!o.hist; return o;
 }
 const cleanSessions=l=>l.filter(x=>x&&okId(x.id)&&isDay(x.date)&&(x.wo==="A"||x.wo==="B")&&x.entries&&typeof x.entries==="object").map(x=>({...x,entries:Object.fromEntries(Object.entries(x.entries).filter(([k,a])=>EX[k]&&Array.isArray(a)).map(([k,a])=>[k,a.filter(Boolean).map(s=>({r:num(s.r),kg:num(s.kg)}))]))}));
-const cleanRuns=l=>(Array.isArray(l)?l:[]).filter(r=>r&&okId(r.id)&&isDay(r.date)&&num(r.km)&&num(r.sec)).map(r=>({id:r.id,date:r.date,km:num(r.km),sec:num(r.sec),hr:num(r.hr),max:num(r.max),name:String(r.name||"").slice(0,80),src:r.src==="garmin"?"garmin":"manual",...(r.hidden?{hidden:true}:{})}));
+/* Zusatzwerte aus der Garmin-Liste */
+function cleanX(x){ if(!x||typeof x!=="object") return null; const o={}; ["el","cad","pw","kcal","load","te","ta","vo2"].forEach(k=>{ if(num(x[k])) o[k]=Math.round(num(x[k])*10)/10; }); if(x.loc) o.loc=String(x.loc).slice(0,60); return Object.keys(o).length?o:null; }
+const cleanRuns=l=>(Array.isArray(l)?l:[]).filter(r=>r&&okId(r.id)&&isDay(r.date)&&num(r.km)&&num(r.sec)).map(r=>({id:r.id,date:r.date,km:num(r.km),sec:num(r.sec),hr:num(r.hr),max:num(r.max),name:String(r.name||"").slice(0,80),src:r.src==="garmin"?"garmin":"manual",...(r.hidden?{hidden:true}:{}),...(cleanX(r.x)?{x:cleanX(r.x)}:{})}));
 /* Garmin-Aktivitäten: Rohformat der Schnittstelle oder Kurzformat des Mac-Servers */
 function garminRuns(o){
   const l=Array.isArray(o)?o.flat():o&&o.activityId?[o]:o&&typeof o==="object"?Object.values(o).find(Array.isArray):null;
   if(!l||(l.length&&!l.some(a=>a&&(a.activityId||(a.start&&a.type))))) return null;
   return cleanRuns(l.filter(a=>a&&/run/.test(String((a.activityType&&a.activityType.typeKey)||a.type||""))).map(a=>({id:"g"+String(a.activityId||a.id||"").replace(/\D/g,""),date:String(a.startTimeLocal||a.start||"").slice(0,10),
-    km:Math.round((a.distance!=null?a.distance/1000:Number(a.km))*100)/100,sec:Math.round(typeof a.duration==="number"?a.duration:parseDur(a.duration)),hr:a.averageHR||a.avgHR,max:a.maxHR,name:a.activityName||a.name,src:"garmin"})).filter(r=>r.id!=="g"));
+    km:Math.round((a.distance!=null?a.distance/1000:Number(a.km))*100)/100,sec:Math.round(typeof a.duration==="number"?a.duration:parseDur(a.duration)),hr:a.averageHR||a.avgHR,max:a.maxHR,name:a.activityName||a.name,src:"garmin",x:{el:a.elevationGain??a.ascentM,cad:a.averageRunningCadenceInStepsPerMinute??a.cadenceSpm,pw:a.avgPower??a.avgPowerW,kcal:a.calories,load:a.activityTrainingLoad??a.trainingLoad,te:a.aerobicTrainingEffect??a.aerobicTE,ta:a.anaerobicTrainingEffect??a.anaerobicTE,vo2:a.vO2MaxValue,loc:a.locationName}})).filter(r=>r.id!=="g"));
 }
 /* Vorhandenes hat immer Vorrang. Handeintrag am selben Tag mit höchstens 15 % Abweichung wird durch den Garmin-Lauf ersetzt. */
 function mergeRuns(list){
   let n=0; const near=(g,m)=>g.date===m.date&&Math.abs(g.km-m.km)<=g.km*.15;
-  list.forEach(r=>{ if(runs.some(x=>x.id===r.id)) return;
+  list.forEach(r=>{ const h=runs.find(x=>x.id===r.id); if(h){ if(r.x&&!h.x) h.x=r.x; return; }
     if(r.src==="manual"&&runs.some(x=>x.src==="garmin"&&near(x,r))) return;
     if(r.src==="garmin"){ const i=runs.findIndex(x=>x.src==="manual"&&near(r,x)); if(i>=0) runs.splice(i,1); }
     runs.push(r); n++; });
@@ -825,15 +1001,19 @@ function mergeRuns(list){
 }
 function mergeSessions(list){ let n=0; list.forEach(s=>{ if(sessions.some(x=>x.id===s.id||(x.date===s.date&&x.wo===s.wo))) return; sessions.push(s); n++; }); return n; }
 const snapshot=()=>JSON.parse(JSON.stringify({settings,sessions,runs,meta}));
-async function importText(text,how){
-  let o; text=String(text||"").trim(); if(!text) throw new Error("Es ist nichts zum Einfügen da");
+async function importText(text,how,files){
+  let o; text=String(text||"").trim(); if(!text&&!files) throw new Error("Es ist nichts zum Einfügen da");
+  /* Kurzbefehl: hinter der Liste stehen die Originaldateien als Base64 (ZIP beginnt mit UEsDB) */
+  const parts=text.split(/(?=^\s*UEsDB)/m), zips=[...(files||[])]; if(parts.length&&!/^\s*UEsDB/.test(parts[0])) text=parts.shift().trim(); else text="";
+  parts.forEach(p=>{ try{ zips.push({buf:b64buf(p)}); }catch(e){ zips.push({}); } });
+  if(!text) text="[]"; const onlyFiles=text==="[]"&&zips.length;
   try{ o=JSON.parse(text); }catch(e){   // Kurzbefehle liefert eine Liste als einzelne Objekte untereinander
     try{ o=JSON.parse("["+text.replace(/\}\s*[\r\n]+\s*\{/g,"},{")+"]"); }catch(e2){ throw new Error("Das sind keine gültigen Trainingsdaten"); } }
   const before=snapshot(), isBk=o&&Array.isArray(o.sessions)&&(o.app==="kh-training"||o.format==="training-export-v1");
   let msg;
   if(!isBk){
     const g=garminRuns(o); if(!g) throw new Error("Keine Trainings-Backup- oder Garmin-Datei");
-    const n=mergeRuns(g); settings.lastSync=Date.now(); msg=n?`${n} neue${n===1?"r Lauf":" Läufe"} übernommen.`:"Keine neuen Läufe.";
+    const n=mergeRuns(g); settings.lastSync=Date.now(); msg=onlyFiles?"":n?`${n} neue${n===1?"r Lauf":" Läufe"} übernommen.`:"Keine neuen Läufe.";
   } else {
     const ss=cleanSessions(o.sessions), rr=cleanRuns(o.runs), fresh=!sessions.length&&!runs.length;
     if(how==="replace"){
@@ -848,6 +1028,9 @@ async function importText(text,how){
       msg=`${a} Krafteinheiten und ${b} Läufe neu. Vorhandene Einträge sind unverändert. Insgesamt ${sessions.length} Krafteinheiten und ${runs.filter(r=>!r.hidden).length} Läufe.`;
     }
   }
+  if(isBk&&o.details){ const c=cleanDetails(o.details); details=how==="replace"?c:{...c,...details}; await saveDetails(); }
+  if(zips.length){ const ok=new Set(); let bad=0, why=""; for(const z of zips){ try{ const k=await addFit(z.buf,z.name); k.forEach(i=>ok.add(i)); } catch(e){ bad++; why=(e&&e.message)||""; } }
+    const n=ok.size; if(n) await saveDetails(); msg+=`${msg?" ":""}Karte und Verläufe für ${n} ${n===1?"Lauf":"Läufe"} gespeichert.`+(bad?` ${bad} ${bad===1?"Datei war":"Dateien waren"} nicht lesbar${why?` (${why})`:""}.`:""); if(!n&&onlyFiles) throw new Error(bad?`Datei nicht lesbar${why?": "+why:""}`:"Zu dieser Datei gibt es keinen passenden Lauf in der Liste"); }
   PL=null; try{ await idbSet("before-import",before); }catch(e){}
   meta.changedSinceBackup=true; await persist(); firstRender=true; renderAll(); backupBanner(); $("#btnUndo").style.display="";
   return msg;
@@ -859,7 +1042,9 @@ async function runImport(getText,el,how){
 let impMode="merge";
 $("#impMode").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; impMode=b.dataset.m; document.querySelectorAll("#impMode button").forEach(x=>x.classList.toggle("on",x===b)); });
 $("#impFile").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(f) runImport(()=>f.text(),$("#impMsg"),impMode); });
-$("#gFile").addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(f) runImport(()=>f.text(),$("#gMsg"),"merge"); });
+$("#gFile").addEventListener("change",async e=>{ const fs=[...(e.target.files||[])]; e.target.value=""; if(!fs.length) return; const bin=f=>/\.(fit|zip)$/i.test(f.name), el=$("#gMsg"); el.textContent="Lese Dateien …";
+  const js=fs.filter(f=>!bin(f)); if(js[0]) await runImport(()=>js[0].text(),el,"merge");
+  const bs=fs.filter(bin); if(bs.length){ try{ const l=[]; for(const f of bs) l.push({name:f.name,buf:await f.arrayBuffer()}); const m=await importText("","merge",l); el.innerHTML=`<span class="pill good">✓ Fertig</span> ${esc(m)}`; }catch(err){ el.innerHTML=`<span class="pill warn">Nicht übernommen</span> ${esc(err.message||err)}`; } } });
 $("#btnPaste").onclick=()=>runImport(()=>navigator.clipboard.readText(),$("#gMsg"),"merge");
 $("#btnUndo").onclick=async()=>{ const b=await idbGet("before-import").catch(()=>null); if(!b){ toast("Kein Stand gespeichert"); return; }
   sessions=b.sessions; runs=b.runs||[]; settings=cleanSettings(b.settings); PL=null; meta.changedSinceBackup=true; await persist(); firstRender=true; renderAll(); backupBanner(); $("#btnUndo").style.display="none"; $("#impMsg").textContent="Stand vor dem letzten Import wiederhergestellt."; };
@@ -1041,8 +1226,9 @@ function dayDetail(ds){
   if(p&&(p.k==="run"||!done)){ h+=`<div class="big">${planLabel(p,ds)}</div>`;
     if(p.k==="run") h+=`<div>${p.d}</div><div class="small t2">${runInfo(p)}${p.t==="q"||p.t==="h"?" · davor und danach je ca. 10 min locker":""}</div>`;
     else h+=`<div class="small t2">Phase ${phaseFor(ds).name} · ${phaseFor(ds).note}</div>`;
-    if(!done&&p.src!==ds) h+=`<div class="small" style="margin-top:6px"><span class="pill ${p.late?"warn":""}">${p.late?"Nachgerückt":"Verschoben"} von ${fmtD(p.src)}</span></div>`;
+    if(!done&&p.src!==ds) h+=`<div class="small" style="margin-top:6px"><span class="pill ${p.late?"warn":""}">${p.wx?"Wegen Wetter verschoben":p.late?"Nachgerückt":"Verschoben"} von ${fmtD(p.src)}</span></div>`;
   } else if(!done) h+=`<div class="big">${ds<t?"Kein Training":"Ruhetag"}</div>`;
+  const W=!done&&wxDay(ds); if(W) h+=`<div class="small" style="margin-top:8px">${esc(W.place)}, ab ${W.h} Uhr: ${wxText(W,true)}${W.bad&&wxLim().on?` <span class="pill warn">${W.why.join(", ")}</span>`:""}${W.bad&&wxLim().on&&p&&p.k==="run"&&p.t!=="r"?`<br>Ein Tausch passt diesmal nicht ohne zu wenig Erholung${isAway(ds)?" oder ist hier nicht möglich":""}. Ausweichen kannst du auf Laufband oder Crosstrainer, oder du lässt den Lauf aus.`:""}</div>`;
   if(rs.length) h+=`<div style="margin-top:8px">${rs.map(r=>`<span class="st done">✓</span> ${runLine(r)} ${verdict(r)}`).join("<br>")}</div>`;
   if(ks.length) h+=`<div style="margin-top:8px">${ks.map(x=>`<span class="st done">✓</span> Kraft Einheit ${x.wo}`).join("<br>")}</div>`;
   return h;
@@ -1060,9 +1246,9 @@ function renderToday(){
   if(w>=0&&w<WEEKS){
     const s=weekSum(w); $("#wkTitle").textContent=`Diese Woche (Woche ${w} von 15)`;
     const lab=x=>x.k==="kraft"?"Kraft":`${T[x.t]} ${fmtN(x.km)} km`;
-    $("#wkBox").innerHTML=`<div class="small">Laufen: <b>${fmtN(s.km)}</b> von ${fmtN(s.plan)} km</div><div class="bar"><div style="width:${s.plan?Math.min(100,100*s.km/s.plan):0}%"></div></div><div class="small">Kraft: <b>${s.kr}</b> von ${s.krPlan} Einheiten</div>${s.krPlan?`<div class="bar"><div style="width:${Math.min(100,100*s.kr/s.krPlan)}%"></div></div>`:""}${s.out.length?`<div class="small t2">Entfällt diese Woche: ${s.out.map(o=>lab(o.x)).join(", ")}</div>`:""}`;
+    $("#wkBox").innerHTML=`<div class="small">Laufen: <b>${fmtN(s.km)}</b> von ${fmtN(s.plan)} km</div><div class="bar"><div style="width:${s.plan?Math.min(100,100*s.km/s.plan):0}%"></div></div><div class="small">Kraft: <b>${s.kr}</b> von ${s.krPlan} Einheiten</div>${s.krPlan?`<div class="bar"><div style="width:${Math.min(100,100*s.kr/s.krPlan)}%"></div></div>`:""}${s.out.length?`<div class="small t2">Entfällt diese Woche: ${s.out.map(o=>lab(o.x)).join(", ")}</div>`:""}${loadHint()}`;
   } else $("#wkBox").textContent="Kein Plan für diese Woche.";
-  $("#nextDays").innerHTML=[1,2,3,4,5,6].map(n=>addD(t,n)).filter(d=>d>=PLAN0&&d<=PLANEND).map(d=>{ const q=planOn(d); return `<div class="dayrow"><span class="dd">${fmtD(d).replace(/\.\d\d$/,".")}</span><span class="grow"><b>${planLabel(q,d)}</b>${q&&q.k==="run"?`<br><span class="small t2">${q.d}</span>`:""}</span></div>`; }).join("")||`<div class="muted">Der Plan ist zu Ende.</div>`;
+  $("#nextDays").innerHTML=[1,2,3,4,5,6].map(n=>addD(t,n)).filter(d=>d>=PLAN0&&d<=PLANEND).map(d=>{ const q=planOn(d); return `<div class="dayrow"><span class="dd">${fmtD(d).replace(/\.\d\d$/,".")}</span><span class="grow"><b>${planLabel(q,d)}</b>${q&&q.k==="run"?`<br><span class="small t2">${q.d}</span>`:""}${q&&q.wx?`<br><span class="pill">Wegen Wetter von ${fmtD(q.src)}</span>`:""}</span>${(W=>W?`<span class="small${W.bad&&wxLim().on?" wbad":" t2"}" style="text-align:right">${wxText(W)}${W.bad&&wxLim().on?`<br>${W.why.join(", ")}`:""}</span>`:"")(wxDay(d))}</div>`; }).join("")||`<div class="muted">Der Plan ist zu Ende.</div>`;
 }
 let selDay=null;
 function renderCal(){
@@ -1079,23 +1265,31 @@ function renderCal(){
   $("#cal").innerHTML=html;
   $("#calSummary").innerHTML=`${nextText(nx)}<br>Tag antippen für Details, Vorziehen oder Tauschen.`;
   renderDay(); renderAway();
+  const L=wxLim(); $("#wxOn").checked=L.on; $("#wxCold").value=L.cold; $("#wxRain").value=L.rain;
+  $("#wxState").innerHTML=(wx?`Stand ${new Date(wx.at).toLocaleString("de-AT",{dateStyle:"short",timeStyle:"short"})} · `:"Noch keine Wetterdaten geladen · ")+'Wetterdaten von <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)';
 }
 function renderAway(){
   const t=todayS(), l=[...(settings.away||[])].sort((a,b)=>a.from<b.from?-1:1).filter(a=>a.to>=t);
   $("#awList").innerHTML=l.map(a=>{ let n=0; for(let d=a.from;d<=a.to&&d<=PLANEND;d=addD(d,1)) if(isSub(d)) n++;
-    return `<div class="dayrow"><span class="grow"><b>${fmtD(a.from)}${a.to!==a.from?" bis "+fmtD(a.to):""}</b><br><span class="small t2">${n?`${n} × Kraft ersetzt`:"Kein Krafttraining betroffen"}</span></span><button class="sm danger" data-aw="${a.from}|${a.to}">Entfernen</button></div>`; }).join("");
+    return `<div class="dayrow"><span class="grow"><b>${fmtD(a.from)}${a.to!==a.from?" bis "+fmtD(a.to):""}</b> · ${esc((a.p||WEIDEN).n)}<br><span class="small t2">${n?`${n} × Kraft ersetzt`:"Kein Krafttraining betroffen"}</span></span><button class="sm danger" data-aw="${a.from}|${a.to}">Entfernen</button></div>`; }).join("");
 }
 async function savePlan(msg){ PL=null; try{ await putSettings(); toast(msg); }catch(err){ renderAll(); toast("Speichern fehlgeschlagen"); } }
-const mergeAway=(list,a)=>{ const rest=[]; list.forEach(x=>{ if(x.from<=a.to&&x.to>=a.from) a={from:x.from<a.from?x.from:a.from,to:x.to>a.to?x.to:a.to}; else rest.push(x); }); return rest.concat([a]); };
-$("#btnAway").onclick=()=>{
+const mergeAway=(list,a)=>{ const rest=[]; list.forEach(x=>{ if(x.from<=a.to&&x.to>=a.from) a={...a,from:x.from<a.from?x.from:a.from,to:x.to>a.to?x.to:a.to}; else rest.push(x); }); return rest.concat([a]); };
+$("#btnAway").onclick=async()=>{
   const from=$("#awFrom").value, to=$("#awTo").value||from;
   if(!from){ toast("Bitte ein Von-Datum wählen"); return; }
   if(to<from){ toast("Das Bis-Datum liegt vor dem Von-Datum"); return; }
-  settings.away=mergeAway(settings.away||[],{from,to}); $("#awFrom").value=""; $("#awTo").value=""; savePlan("Abwesenheit eingetragen ✓");
+  let p=null;
+  if($("#awPlace").value==="o"){ const n=$("#awName").value.trim(); if(!n){ toast("Bitte einen Ort eingeben"); return; } p={n};
+    try{ const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name="+encodeURIComponent(n)), g=((await r.json()).results||[])[0]; if(g) p={n:g.name,lat:Math.round(g.latitude*100)/100,lon:Math.round(g.longitude*100)/100}; }catch(e){} }
+  settings.away=mergeAway(settings.away||[],{from,to,...(p?{p}:{})}); $("#awFrom").value=""; $("#awTo").value=""; $("#awName").value=""; wxCache={}; await savePlan(p&&p.lat===undefined?"Eingetragen, aber ohne Wetter: Ort nicht gefunden":"Abwesenheit eingetragen ✓"); loadWx();
 };
+$("#awPlace").onchange=e=>{ $("#awOther").style.display=e.target.value==="o"?"":"none"; };
+const saveWx=()=>{ settings.wx={on:$("#wxOn").checked,cold:Number($("#wxCold").value),rain:Number($("#wxRain").value)}; wxCache={}; savePlan("Wetterregeln gespeichert ✓"); loadWx(); };
+["#wxOn","#wxCold","#wxRain"].forEach(q=>{ $(q).onchange=saveWx; });
 $("#awFrom").onchange=e=>{ const to=$("#awTo"); to.min=e.target.value; if(!to.value||to.value<e.target.value) to.value=e.target.value; };
 $("#awList").addEventListener("click",e=>{ const b=e.target.closest("[data-aw]"); if(!b) return;
-  settings.away=settings.away.filter(a=>a.from+"|"+a.to!==b.dataset.aw); savePlan("Entfernt, Kraft ist wieder eingeplant"); });
+  settings.away=settings.away.filter(a=>a.from+"|"+a.to!==b.dataset.aw); wxCache={}; savePlan("Entfernt, Kraft ist wieder eingeplant"); });
 function renderDay(){
   const el=$("#dayBox"), ds=selDay, t=todayS(); el.style.display=ds?"":"none"; if(!ds) return;
   const p=planOn(ds), free=d=>d>=t&&d<=PLANEND&&d>=PLAN0&&d!==RACE&&!runsOn(d).length&&!kraftOn(d).length;
@@ -1125,7 +1319,7 @@ let allRuns=false; $("#btnMore").onclick=()=>{ allRuns=true; renderRuns(); };
 function renderRuns(){
   const rs=runs.filter(r=>!r.hidden).sort((a,b)=>a.date<b.date?1:-1);
   $("#btnMore").style.display=!allRuns&&rs.length>15?"":"none"; $("#btnMore").textContent=`Alle ${rs.length} Läufe anzeigen`;
-  $("#runList").innerHTML=rs.length? (allRuns?rs:rs.slice(0,15)).map(r=>`<div class="sess"><div><b>${fmtD(r.date)}</b>${r.name?` <span class="muted small">${esc(r.name)}</span>`:""}<br>${runLine(r)}<br>${verdict(r)}</div><button class="sm danger" data-rr="${esc(r.id)}">Löschen</button></div>`).join("") : `<div class="muted">Noch keine Läufe.</div>`;
+  $("#runList").innerHTML=rs.length? (allRuns?rs:rs.slice(0,15)).map(r=>`<div class="sess run" data-open="${esc(r.id)}"><div><b>${fmtD(r.date)}</b>${r.name?` <span class="muted small">${esc(r.name)}</span>`:""}<br>${runLine(r)}<br>${verdict(r)} <a class="small" href="#lauf/${esc(r.id)}">${details[r.id]?"Karte &amp; Verläufe":"Details"} ›</a></div><button class="sm danger" data-rr="${esc(r.id)}">Löschen</button></div>`).join("") : `<div class="muted">Noch keine Läufe.</div>`;
   $("#gState").textContent=settings.lastSync? "Zuletzt abgeglichen: "+new Date(settings.lastSync).toLocaleString("de-AT",{dateStyle:"short",timeStyle:"short"}) : "Noch keine Läufe von Garmin übernommen";
   if(!$("#rDate").value) $("#rDate").value=todayS();
   if($("#v-laufen").classList.contains("on")) runChart();
@@ -1140,7 +1334,7 @@ function runChart(){
   charts.cR=new Chart($("#cR"),{type:"bar",data:{labels:ws.map(w=>"W"+w),datasets:[{label:"Gelaufen",data:ss.map((x,w)=>w<=now?Math.round(x.km*10)/10:null),backgroundColor:cssv("--accent"),borderRadius:3},{label:"Geplant",data:ss.map(x=>Math.round(x.plan*10)/10),backgroundColor:cssv("--line"),borderRadius:3}]},
    options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},plugins:{legend:{labels:{color:cssv("--text-2")}},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${fmtN(c.parsed.y)} km`}}},scales:{x:{grid:{display:false},ticks:{color:cssv("--text-2")}},y:{beginAtZero:true,grid:{color:cssv("--grid")},border:{display:false},ticks:{color:cssv("--text-2")}}}}});
 }
-$("#runList").addEventListener("click",async e=>{ const b=e.target.closest("button[data-rr]"); if(!b) return;
+$("#runList").addEventListener("click",async e=>{ const b=e.target.closest("button[data-rr]"); if(!b){ const o=e.target.closest("[data-open]"); if(o&&!e.target.closest("a")) location.hash="lauf/"+o.dataset.open; return; }
   if(!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Wirklich löschen?"; setTimeout(()=>{ if(b.isConnected){ b.classList.remove("armed"); b.textContent="Löschen"; } },4000); return; }
   const r=runs.find(x=>x.id===b.dataset.rr); try{ if(r) await delRun(r); toast("Lauf gelöscht"); }catch(err){ toast("Löschen fehlgeschlagen"); } });
 function parseDur(v){ v=String(v??"").trim().replace(",","."); if(!v) return 0; const a=v.split(":").map(Number); if(a.some(isNaN)) return 0; return a.length===1?Math.round(a[0]*60):a.length===2?a[0]*60+a[1]:a[0]*3600+a[1]*60+a[2]; }
@@ -1331,13 +1525,14 @@ function renderPlan(){
 }
 
 /* ===================== Routing ===================== */
-const VIEWS=["heute","laufen","prognose","training","kalender","fortschritt","verlauf","plan","backup"];
+const VIEWS=["heute","lauf","laufen","prognose","training","kalender","fortschritt","verlauf","plan","backup"];
 function route(){
-  let v=(location.hash||"").slice(1); if(!VIEWS.includes(v)) v="heute";
+  let [v,arg]=(location.hash||"").slice(1).split("/"); if(!VIEWS.includes(v)) v="heute";
   VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
-  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+(v==="lauf"?"laufen":v)));
   if(v==="fortschritt") renderStats();
   if(v==="backup") backupBanner();
+  if(v==="lauf") renderRun(arg); else closeRun();
   if(v==="laufen") runChart();
   if(v==="prognose") renderForecast();
   window.scrollTo(0,0);
@@ -1353,10 +1548,11 @@ function renderAll(){
   else renderLog();
   renderCal(); renderToday(); renderRuns(); renderForecast(); renderHist(); renderPlan(); renderNext();
   if($("#v-fortschritt").classList.contains("on")) renderStats();
+  if($("#v-lauf").classList.contains("on")) renderRun((location.hash.split("/")[1])||"");
 }
 
 // Neuer Tag, während die App offen war: Plan neu rechnen
-let lastDay=todayS(); document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&lastDay!==todayS()){ lastDay=todayS(); renderAll(); } });
+let lastDay=todayS(); document.addEventListener("visibilitychange",()=>{ if(document.hidden) return; if(lastDay!==todayS()){ lastDay=todayS(); renderAll(); } loadWx(); });
 // Start
 renderAll(); route();
 initStore();
