@@ -216,6 +216,7 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 <!-- ============ HEUTE ============ -->
 <section id="v-heute">
   <div class="card" id="todayCard"></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><span class="small t2">Neue Läufe von Garmin</span><button class="sm" id="btnPaste2">Aus Zwischenablage einfügen</button></div><div id="gMsg2" class="small" role="status"></div></div>
   <div class="card"><h2 id="wkTitle">Diese Woche</h2><div id="wkBox"></div></div>
   <div class="card"><h2>Die nächsten Tage</h2><div id="nextDays"></div></div>
 </section>
@@ -939,7 +940,7 @@ function renderRun(id){
   let h=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><a href="#laufen" class="filebtn" style="text-decoration:none;color:inherit">‹ Alle Läufe</a><span class="row" style="gap:6px">${i>0?`<a class="filebtn" style="text-decoration:none;color:inherit" href="#lauf/${esc(all[i-1].id)}">Früher</a>`:""}${i<all.length-1?`<a class="filebtn" style="text-decoration:none;color:inherit" href="#lauf/${esc(all[i+1].id)}">Später</a>`:""}</span></div>
    <div class="card"><div class="small t2">${fmtD(r.date)}${x.loc?` · ${esc(x.loc)}`:""}</div><h2 style="margin:2px 0 6px">${esc(r.name||"Lauf")}</h2>${verdict(r)}</div>
    <div class="tiles rt">${tiles.map(t=>`<div class="tile"><div class="v">${t[0]}</div><div class="l">${t[1]}</div></div>`).join("")}</div>`;
-  if(!D) h+=`<div class="card"><h2>Karte und Verläufe</h2><div class="t2">${r.src==="garmin"?"Für diesen Lauf fehlt noch die Originaldatei von Garmin. Führ den erweiterten Kurzbefehl aus und tippe unter „Läufe“ auf „Aus Zwischenablage einfügen“. Du kannst dort auch eine FIT- oder ZIP-Datei auswählen.":"Von Hand eingetragene Läufe haben keine Strecke und keinen Verlauf."}</div></div>`;
+  if(!D) h+=`<div class="card"><h2>Karte und Verläufe</h2><div class="t2">${r.src==="garmin"?"Für diesen Lauf fehlt noch die Originaldatei von Garmin. Starte „Garmin Läufe“ in Scriptable und tippe unter „Läufe“ auf „Aus Zwischenablage einfügen“. Du kannst dort auch eine FIT- oder ZIP-Datei auswählen.":"Von Hand eingetragene Läufe haben keine Strecke und keinen Verlauf."}</div></div>`;
   else {
     const box=(c,t,s)=>`<div class="card"><h2>${t}</h2>${s?`<div class="small t2">${s}</div>`:""}<div class="chartbox" style="height:180px"><canvas id="${c}" aria-label="${t}"></canvas></div></div>`;
     if(D.p) h+=`<div class="card"><h2>Strecke</h2><div id="lmap" aria-label="Karte der Laufstrecke"></div><div class="small muted" style="margin-top:6px">Mit zwei Fingern verschieben und zoomen. Tippst du in ein Diagramm, siehst du die Stelle auf der Karte.</div></div>`;
@@ -1001,14 +1002,26 @@ function mergeRuns(list){
 }
 function mergeSessions(list){ let n=0; list.forEach(s=>{ if(sessions.some(x=>x.id===s.id||(x.date===s.date&&x.wo===s.wo))) return; sessions.push(s); n++; }); return n; }
 const snapshot=()=>JSON.parse(JSON.stringify({settings,sessions,runs,meta}));
+/* Eingefügten Text zerlegen: zuerst JSON (auch mehrere Objekte hintereinander), danach Originaldateien als Base64, egal wie sie getrennt sind */
+function splitPaste(t){
+  const vals=[], files=[]; let rest="", i=0, note="";
+  while(i<t.length){ if(/[\s,]/.test(t[i])){ rest+=t[i++]; continue; }
+    if(t[i]!=="{"&&t[i]!=="["){ rest+=t[i++]; continue; }
+    let d=0, q=false, j=i; for(;j<t.length;j++){ const c=t[j]; if(q){ if(c==="\\") j++; else if(c==='"') q=false; } else if(c==='"') q=true; else if(c==="{"||c==="[") d++; else if((c==="}"||c==="]")&&--d===0) break; }
+    try{ vals.push(JSON.parse(t.slice(i,j+1))); rest+="\n"; i=j+1; }catch(e){ return {files:[],note:"Das sind keine gültigen Trainingsdaten (Läufe-Liste unvollständig)"}; } }
+  let json=vals.length===1?vals[0]:vals.length?vals.flat():undefined;
+  rest=rest.trim(); if(rest){
+    const bl=rest.split(/(?=UEsDB)|\n(?=D[ghijk][A-Za-z0-9+/]{9}uRklU)/).map(x=>x.trim()).filter(Boolean); let bad="";
+    bl.forEach(x=>{ if(/^UEsDB/.test(x)||/^D[ghijk][A-Za-z0-9+/\s]{8,14}/.test(x)&&x.length>5000){ try{ files.push({buf:b64buf(x)}); return; }catch(e){} } bad=bad||x; });
+    if(bad){ let m=""; if(/^[A-Za-z0-9+/=\s]+$/.test(bad)) try{ m=new TextDecoder().decode(b64buf(bad)); }catch(e){}
+      note=/^\s*[{<]/.test(m)||/^eyJ/.test(bad)?"Statt der Originaldateien kam eine Meldung von Garmin. Bitte in ein paar Minuten noch einmal holen":/\.(zip|fit)\b/i.test(bad)?"Die Originaldateien kamen nur als Dateinamen an. Bitte „Garmin Läufe“ in Scriptable verwenden":/^[\d\s]+$/.test(bad)?"Statt der Originaldateien kamen nur Laufnummern an":vals.length?"Hinter der Läufe-Liste steht etwas, das keine Originaldatei ist":"Das sind keine gültigen Trainingsdaten. Die Läufe-Liste fehlt"; } }
+  return {json,files,note};
+}
 async function importText(text,how,files){
   let o; text=String(text||"").trim(); if(!text&&!files) throw new Error("Es ist nichts zum Einfügen da");
-  /* Kurzbefehl: hinter der Liste stehen die Originaldateien als Base64 (ZIP beginnt mit UEsDB) */
-  const parts=text.split(/(?=^\s*UEsDB)/m), zips=[...(files||[])]; if(parts.length&&!/^\s*UEsDB/.test(parts[0])) text=parts.shift().trim(); else text="";
-  parts.forEach(p=>{ try{ zips.push({buf:b64buf(p)}); }catch(e){ zips.push({}); } });
-  if(!text) text="[]"; const onlyFiles=text==="[]"&&zips.length;
-  try{ o=JSON.parse(text); }catch(e){   // Kurzbefehle liefert eine Liste als einzelne Objekte untereinander
-    try{ o=JSON.parse("["+text.replace(/\}\s*[\r\n]+\s*\{/g,"},{")+"]"); }catch(e2){ throw new Error("Das sind keine gültigen Trainingsdaten"); } }
+  const P=splitPaste(text), zips=[...(files||[]),...P.files]; let note=P.note; o=P.json;
+  if(o===undefined){ if(!zips.length) throw new Error(note||"Das sind keine gültigen Trainingsdaten"); o=[]; }
+  const onlyFiles=P.json===undefined;
   const before=snapshot(), isBk=o&&Array.isArray(o.sessions)&&(o.app==="kh-training"||o.format==="training-export-v1");
   let msg;
   if(!isBk){
@@ -1031,6 +1044,7 @@ async function importText(text,how,files){
   if(isBk&&o.details){ const c=cleanDetails(o.details); details=how==="replace"?c:{...c,...details}; await saveDetails(); }
   if(zips.length){ const ok=new Set(); let bad=0, why=""; for(const z of zips){ try{ const k=await addFit(z.buf,z.name); k.forEach(i=>ok.add(i)); } catch(e){ bad++; why=(e&&e.message)||""; } }
     const n=ok.size; if(n) await saveDetails(); msg+=`${msg?" ":""}Karte und Verläufe für ${n} ${n===1?"Lauf":"Läufe"} gespeichert.`+(bad?` ${bad} ${bad===1?"Datei war":"Dateien waren"} nicht lesbar${why?` (${why})`:""}.`:""); if(!n&&onlyFiles) throw new Error(bad?`Datei nicht lesbar${why?": "+why:""}`:"Zu dieser Datei gibt es keinen passenden Lauf in der Liste"); }
+  if(note&&!isBk) msg+=`${msg?" ":""}Aber ohne Karten: ${note}.`;
   PL=null; try{ await idbSet("before-import",before); }catch(e){}
   meta.changedSinceBackup=true; await persist(); firstRender=true; renderAll(); backupBanner(); $("#btnUndo").style.display="";
   return msg;
@@ -1045,6 +1059,7 @@ $("#impFile").addEventListener("change",e=>{ const f=e.target.files&&e.target.fi
 $("#gFile").addEventListener("change",async e=>{ const fs=[...(e.target.files||[])]; e.target.value=""; if(!fs.length) return; const bin=f=>/\.(fit|zip)$/i.test(f.name), el=$("#gMsg"); el.textContent="Lese Dateien …";
   const js=fs.filter(f=>!bin(f)); if(js[0]) await runImport(()=>js[0].text(),el,"merge");
   const bs=fs.filter(bin); if(bs.length){ try{ const l=[]; for(const f of bs) l.push({name:f.name,buf:await f.arrayBuffer()}); const m=await importText("","merge",l); el.innerHTML=`<span class="pill good">✓ Fertig</span> ${esc(m)}`; }catch(err){ el.innerHTML=`<span class="pill warn">Nicht übernommen</span> ${esc(err.message||err)}`; } } });
+$("#btnPaste2").onclick=()=>runImport(()=>navigator.clipboard.readText(),$("#gMsg2"),"merge");
 $("#btnPaste").onclick=()=>runImport(()=>navigator.clipboard.readText(),$("#gMsg"),"merge");
 $("#btnUndo").onclick=async()=>{ const b=await idbGet("before-import").catch(()=>null); if(!b){ toast("Kein Stand gespeichert"); return; }
   sessions=b.sessions; runs=b.runs||[]; settings=cleanSettings(b.settings); PL=null; meta.changedSinceBackup=true; await persist(); firstRender=true; renderAll(); backupBanner(); $("#btnUndo").style.display="none"; $("#impMsg").textContent="Stand vor dem letzten Import wiederhergestellt."; };
