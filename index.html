@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <link rel="icon" href="icon-192.png?v=3">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://api.anthropic.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="leaflet.css">
 <script src="leaflet.js"></script>
@@ -94,6 +95,8 @@ button.sm{min-height:32px;padding:4px 10px;font-size:13px}
 .zr{display:grid;grid-template-columns:92px 1fr 62px;gap:10px;align-items:center;padding:5px 0;font-size:14px}.zr .bar{margin:0}.zr .num{text-align:right;font-variant-numeric:tabular-nums}
 .zr.kr{grid-template-columns:36px 1fr 52px;padding:3px 0}.kb div{background:var(--accent);color:var(--onaccent);border-radius:5px;padding:2px 8px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .wbad{color:var(--warn);font-weight:600}
+.evl{list-style:none;margin:10px 0 8px;padding:0;font-size:14px}.evl li{display:flex;gap:8px;padding:3px 0}.evl li span{flex:none;width:18px;text-align:center;font-weight:700}.evl .g span{color:var(--good)}.evl .b span{color:var(--warn)}.evl .m span{color:var(--muted)}
+.aib{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}.aib p{margin:6px 0}.aib ul{margin:4px 0;padding-left:20px}.aiq{background:var(--accent-soft);border-radius:10px;padding:7px 10px;margin:10px 0 4px;width:fit-content;max-width:100%}
 .sess.run{cursor:pointer}.sess.run a{color:var(--accent);text-decoration:none;font-weight:500}
 /* log */
 .ex{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--surface)}
@@ -217,6 +220,7 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 <section id="v-heute">
   <div class="card" id="todayCard"></div>
   <div class="card"><div class="row" style="justify-content:space-between"><span class="small t2">Neue Läufe von Garmin</span><button class="sm" id="btnPaste2">Aus Zwischenablage einfügen</button></div><div id="gMsg2" class="small" role="status"></div></div>
+  <div class="card" id="lastRun" style="display:none"></div>
   <div class="card"><h2 id="wkTitle">Diese Woche</h2><div id="wkBox"></div></div>
   <div class="card"><h2>Die nächsten Tage</h2><div id="nextDays"></div></div>
 </section>
@@ -234,6 +238,15 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
   <div class="card"><h2>Kilometer pro Planwoche</h2><div class="chartbox"><canvas id="cR" aria-label="Kilometer pro Woche, geplant und gelaufen"></canvas></div></div>
   <div class="card"><h2>Die letzten 6 Monate</h2><div class="small t2" id="histSum"></div><div class="chartbox"><canvas id="cH" aria-label="Gelaufene Kilometer pro Woche, letzte 26 Wochen"></canvas></div></div>
   <div class="card"><h2>Alle Läufe</h2><div id="runList"></div><button class="sm" id="btnMore" style="display:none;margin-top:10px">Alle anzeigen</button></div>
+  <div class="card"><h2 style="margin-bottom:4px">Claude als Lauftrainer</h2>
+    <div class="small t2">Freiwillig. Die Grundbewertung rechnet die App selbst. Mit einem eigenen API-Schlüssel bewertet Claude einen Lauf ausführlicher und beantwortet Fragen dazu. Ohne Schlüssel geht es mit „Für Claude kopieren“: Text in der Claude-App einfügen, dann läuft es über dein Claude-Abo. In beiden Fällen gehen Kilometer, Tempo, Puls, Plan und die letzten Trainings an Anthropic, aber keine Strecke und kein Ort.</div>
+    <div class="small" id="aiState" style="margin:10px 0"></div>
+    <form id="aiForm" class="row" style="flex-wrap:nowrap"><input type="password" id="aiKey" class="grow" style="min-width:0" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…" aria-label="Claude-API-Schlüssel"><button class="primary">Speichern</button></form>
+    <div class="row" style="margin-top:10px;align-items:flex-end"><label class="f">Modell <select id="aiModel"></select></label>
+      <label class="row small" style="min-height:40px;flex-wrap:nowrap"><input type="checkbox" id="aiAuto" style="min-height:0;width:20px;height:20px;flex:none"> Neuen Lauf nach dem Einfügen automatisch bewerten</label></div>
+    <div class="small muted" style="margin-top:8px">Der Schlüssel bleibt auf diesem iPhone und kommt nicht ins Backup. Jede Bewertung kostet etwas API-Guthaben, am besten ein Ausgabenlimit setzen.</div>
+    <button class="sm danger" id="aiDel" style="display:none;margin-top:8px">Schlüssel löschen</button>
+  </div>
   <div class="card"><h2>Lauf von Hand eintragen</h2>
     <div class="runform">
       <label class="f">Datum <input type="date" id="rDate"></label>
@@ -386,7 +399,8 @@ body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
   <div class="card small t2">
     <h3>Wo liegen meine Daten?</h3>
     <ul style="margin:4px 0 0;padding-left:18px">
-      <li>Direkt auf diesem iPhone im Speicher der App (funktioniert offline, deine Trainingsdaten werden an keinen Server geschickt).</li>
+      <li>Direkt auf diesem iPhone im Speicher der App (funktioniert offline, deine Trainingsdaten werden an keinen Server geschickt, außer du nutzt Claude als Lauftrainer).</li>
+      <li>Nutzt du Claude als Lauftrainer oder fügst du kopierte Daten bei Claude ein, gehen die Werte des Laufs (Kilometer, Tempo, Puls), dein Plan und die letzten Trainings an Anthropic. Strecke, Ort und Name des Laufs nicht.</li>
       <li>Öffnest du die Karte eines Laufs, lädt die App den Kartenausschnitt von OpenStreetMap. Dort ist also sichtbar, welche Gegend du ansiehst, aber weder Strecke noch Zeiten oder Puls.</li>
       <li>Für das Wetter fragt die App Open-Meteo nach Wien und dem Ort deiner Abwesenheit. Übertragen wird nur der Ort.</li>
       <li>Das Backup ist eine Datei in deinem iCloud Drive – damit sind die Daten auch bei Handywechsel oder Löschen der App sicher.</li>
@@ -833,6 +847,7 @@ async function loadState(){
 async function initStore(){
   await loadState();
   try{ details=cleanDetails(await idbGet("details")); }catch(e){}
+  try{ reviews=cleanReviews(await idbGet("reviews")); const a=await idbGet("ai"); if(a) ai={key:typeof a.key==="string"?a.key:"",model:AIM[a.model]?a.model:ai.model,auto:!!a.auto}; }catch(e){}
   try{ const w=await idbGet("wx"); if(w&&w.places) wx=w; }catch(e){}
   mode="local";
   try{ if(navigator.storage&&navigator.storage.persist){ const p=await navigator.storage.persisted() || await navigator.storage.persist(); $("#persistState").textContent=p?"dauerhaft geschützt ✓":"vom System verwaltet (regelmäßig Backup machen)"; } else $("#persistState").textContent="nicht abfragbar"; }catch(e){ $("#persistState").textContent="nicht abfragbar"; }
@@ -842,7 +857,7 @@ async function markChanged(){ PL=null; meta.changedSinceBackup=true; await persi
 async function putSession(s){ sessions=sessions.filter(x=>x.id!==s.id).concat([s]); await markChanged(); renderAll(); }
 async function delSession(id){ sessions=sessions.filter(x=>x.id!==id); await markChanged(); renderAll(); }
 async function putRun(r){ runs=runs.filter(x=>x.id!==r.id).concat([r]); await markChanged(); renderAll(); }
-async function delRun(r){ if(details[r.id]){ delete details[r.id]; saveDetails().catch(()=>{}); } if(r.src==="garmin") return putRun({...r,hidden:true}); runs=runs.filter(x=>x.id!==r.id); await markChanged(); renderAll(); }   // Garmin-Läufe bleiben gemerkt, sonst holt der nächste Import sie zurück
+async function delRun(r){ if(details[r.id]){ delete details[r.id]; saveDetails().catch(()=>{}); } if(reviews[r.id]){ delete reviews[r.id]; saveReviews().catch(()=>{}); } if(r.src==="garmin") return putRun({...r,hidden:true}); runs=runs.filter(x=>x.id!==r.id); await markChanged(); renderAll(); }   // Garmin-Läufe bleiben gemerkt, sonst holt der nächste Import sie zurück
 async function putSettings(){ await markChanged(); renderAll(); }
 
 function daysSince(iso){ return iso? Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/86400000)) : null; }
@@ -855,7 +870,7 @@ function backupBanner(){
   else if(meta.changedSinceBackup && (d===null || d>=7)) banner(`Dein letztes Backup ist ${d===null?"noch nicht erstellt":d+" Tage alt"}. <a href="#backup">Jetzt in iCloud sichern</a>`,"warn");
   else banner("");
 }
-function backupJson(){ return JSON.stringify({app:"kh-training",version:3,exported:new Date().toISOString(),settings,sessions,runs,details}); }
+function backupJson(){ return JSON.stringify({app:"kh-training",version:3,exported:new Date().toISOString(),settings,sessions,runs,details,reviews}); }
 $("#btnBackup").onclick=async()=>{
   const name=`training-backup-${todayS()}.json`, json=backupJson();
   const file=new File([json],name,{type:"application/json"});
@@ -939,6 +954,7 @@ function renderRun(id){
   const tiles=[[fmtN(Math.round(r.km*10)/10)+" km","Strecke"],[hms(r.sec),"Dauer"],[fmtP(r.sec,r.km).replace("/km",""),"min/km"],r.hr&&[Math.round(r.hr),"Ø Puls"+(r.max?`, max. ${Math.round(r.max)}`:"")],up&&[Math.round(up)+" m","Anstieg"],x.cad&&[Math.round(x.cad),"Schritte pro Minute"],x.pw&&[Math.round(x.pw)+" W","Ø Leistung"],x.kcal&&[Math.round(x.kcal),"Kalorien"],x.load&&[Math.round(x.load),"Trainingslast (Garmin)"],x.te&&[fmtN(x.te)+(x.ta?` / ${fmtN(x.ta)}`:""),"Trainingseffekt aerob"+(x.ta?" / anaerob":"")],x.vo2&&[Math.round(x.vo2),"VO₂max (Garmin)"]].filter(Boolean);
   let h=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><a href="#laufen" class="filebtn" style="text-decoration:none;color:inherit">‹ Alle Läufe</a><span class="row" style="gap:6px">${i>0?`<a class="filebtn" style="text-decoration:none;color:inherit" href="#lauf/${esc(all[i-1].id)}">Früher</a>`:""}${i<all.length-1?`<a class="filebtn" style="text-decoration:none;color:inherit" href="#lauf/${esc(all[i+1].id)}">Später</a>`:""}</span></div>
    <div class="card"><div class="small t2">${fmtD(r.date)}${x.loc?` · ${esc(x.loc)}`:""}</div><h2 style="margin:2px 0 6px">${esc(r.name||"Lauf")}</h2>${verdict(r)}</div>
+   <div class="card" id="runEval" data-id="${esc(r.id)}">${evalHtml(r,false)}</div>
    <div class="tiles rt">${tiles.map(t=>`<div class="tile"><div class="v">${t[0]}</div><div class="l">${t[1]}</div></div>`).join("")}</div>`;
   if(!D) h+=`<div class="card"><h2>Karte und Verläufe</h2><div class="t2">${r.src==="garmin"?"Für diesen Lauf fehlt noch die Originaldatei von Garmin. Starte „Garmin Läufe“ in Scriptable und tippe unter „Läufe“ auf „Aus Zwischenablage einfügen“. Du kannst dort auch eine FIT- oder ZIP-Datei auswählen.":"Von Hand eingetragene Läufe haben keine Strecke und keinen Verlauf."}</div></div>`;
   else {
@@ -968,6 +984,121 @@ function renderRun(id){
   line("dH",D.h.map(q=>q||null),q=>Math.round(q),"Puls",{grace:5}); const am=Math.min(...D.a), aM=Math.max(...D.a), ap=Math.max(2,(10-(aM-am))/2);
   line("dA",D.a,q=>Math.round(q)+" m","Höhe",{fill:true,min:Math.floor(am-ap),max:Math.ceil(aM+ap)}); line("dC",sm(D.c,2).map(q=>q||null),q=>Math.round(q),"Schritte/min",{grace:5});
 }
+
+/* ===================== Laufbewertung (rechnet die App selbst, ohne Internet) ===================== */
+const TARGET={q:{p:[325,335],h:[160,170],n:"Schwelle"},h:{p:[360,370],h:[155,165],n:"HM-Tempo"}};
+/* Tempo auf flache Strecke umgerechnet (Energiebedarf je Steigung nach Minetti 2002); Gehen und Stehen zählt nicht */
+function flat(D){
+  const n=D.d.length, al=D.a.map((_,i)=>{ const q=D.a.slice(Math.max(0,i-4),i+5); return q.reduce((a,b)=>a+b,0)/q.length; });
+  return D.s.map((v,i)=>{ if(v<185) return 0; const a=Math.max(0,i-6), b=Math.min(n-1,i+6), dx=D.d[b]-D.d[a], g=dx>30?Math.max(-.15,Math.min(.15,(al[b]-al[a])/dx)):0;
+    return v*(155.4*g**5-30.4*g**4-43.3*g**3+46.3*g**2+19.5*g+3.6)/3.6; });
+}
+function evalRun(r){
+  const D=details[r.id], p0=r.date>=PLAN0&&r.date<=PLANEND?planOn(r.date):null, p=p0&&p0.k==="run"?p0:null, pts=[], add=(s,t)=>pts.push({s,t}), pace=r.sec/r.km;
+  const work=D?D.laps.filter(l=>(l[0]===0||l[0]===5)&&l[1]>=200):[], struct=!!D&&work.length>1&&D.laps.some(l=>l[0]===1||l[0]===4);
+  const typ=p?p.t:struct?"q":r.hr>=165?"r":r.hr>=154?"z":r.km>=12?"l":"e", easy=typ==="e"||typ==="l", lim=typ==="l"?150:145;
+  if(p&&p.t!=="r"){ const q=r.km/p.km; add(q<.8?-1:q>1.25?-1:1,q<.8?`Kürzer als geplant: ${fmtN(r.km)} statt ${fmtN(p.km)} km`:q>1.25?`Deutlich länger als geplant: ${fmtN(r.km)} statt ${fmtN(p.km)} km`:`Umfang passt: ${fmtN(r.km)} km, geplant waren ${fmtN(p.km)} km`); }
+  /* Intensität */
+  if(easy&&r.hr){ const o=r.hr-lim, slow=usable(r)?Math.round(paceAt(kOf(r),lim-2)-pace):0;
+    add(o<=0?1:o<=5?0:-1,o<=0?`Ruhig genug: Ø Puls ${Math.round(r.hr)}, Ziel bis ${lim}`:`${o<=5?"Etwas":"Deutlich"} zu schnell für einen ${typ==="l"?"langen":"lockeren"} Lauf: Ø Puls ${Math.round(r.hr)}, Ziel bis ${lim}${slow>5?`. Rund ${Math.round(slow/5)*5} s/km langsamer würde passen`:""}`); }
+  if(struct){ const z=TARGET[typ]||TARGET.q, wp=work.map(l=>l[2]/l[1]*1000), km=work.reduce((a,l)=>a+l[1],0), ap=work.reduce((a,l)=>a+l[2],0)/km*1000, ah=work.reduce((a,l)=>a+l[3]*l[2],0)/work.reduce((a,l)=>a+l[2],0), sp=Math.max(...wp)-Math.min(...wp);
+    if(p||TARGET[typ]){ const f=z.p[0]-ap, s=ap-z.p[1]; add(f>8?0:s>10?-1:1,`${work.length} Belastungen im Schnitt in ${mp(ap)} min/km, Ziel ${mp(z.p[0])}–${mp(z.p[1])}${f>8?": schneller als nötig":s>10?": langsamer als geplant":": getroffen"}`);
+      if(ah) add(ah>z.h[1]+2?-1:ah<z.h[0]-6?0:1,`Puls in den Belastungen ${Math.round(ah)}, Ziel ${z.h[0]}–${z.h[1]}${ah>z.h[1]+2?": zu hoch":""}`); }
+    add(sp<=10?1:sp<=20?0:-1,sp<=10?`Sehr gleichmäßig: nur ${Math.round(sp)} s/km Unterschied zwischen den Belastungen`:`${Math.round(sp)} s/km Unterschied zwischen schnellster und langsamster Belastung`); }
+  /* Gleichmäßigkeit und Pulsdrift */
+  let drift=null, half=null;
+  if(D&&!struct&&r.sec>=1500){ const n=D.d.length, a=Math.floor(n*.1), m=Math.floor((a+n)/2), F=flat(D), av=(k,i,j)=>{ const x=(k==="s"?F:D.h.map((h,c)=>F[c]?h:0)).slice(i,j).filter(q=>q>0); return x.length?x.reduce((q,w)=>q+w,0)/x.length:0; }, v1=av("s",a,m), v2=av("s",m,n), h1=av("h",a,m), h2=av("h",m,n);
+    if(v1>100&&v2>100){ half=Math.round(1e5/v2-1e5/v1); if(h1>HR_REST+30&&h2>HR_REST+30) drift=(v1/(h1-HR_REST)-v2/(h2-HR_REST))/(v1/(h1-HR_REST))*100; }
+    if(half!==null) add(half<=5?1:half<=15?0:-1,half<-5?`Gut eingeteilt: zweite Hälfte ${-half} s/km schneller (Höhenmeter eingerechnet)`:half<=5?"Gleichmäßig gelaufen (Höhenmeter eingerechnet)":`Zweite Hälfte ${half} s/km langsamer, Höhenmeter schon eingerechnet${half>15?". Vermutlich zu schnell begonnen":""}`);
+    if(drift>20) add(0,"Der Puls war am Anfang ungewöhnlich niedrig, wahrscheinlich ein Messfehler. Pulswerte hier mit Vorsicht lesen"); else if(drift!==null&&r.sec>=2400) add(drift<=5?1:drift<=10?0:-1,drift<=5?`Ausdauer stabil: Puls passt bis zum Schluss zum Tempo (Drift ${fmtN(Math.max(0,drift))} %)`:`Der Puls steigt im Verhältnis zum Tempo (Drift ${fmtN(drift)} %)${drift>10?". Ermüdung, Wärme oder zu schneller Beginn":""}`); }
+  /* Form: Tempo bei Puls 145 gegen die 6 Wochen davor */
+  let gain=null; const ref=usable(r)&&!struct&&!(drift>20)?formOn(addD(r.date,-1)):null;
+  if(ref&&ref.n>=4){ gain=Math.round(paceAt(ref.k,145)-paceAt(kOf(r),145)); const prev=runs.filter(q=>usable(q)&&q.id!==r.id&&q.date<r.date&&dd(r.date,q.date)<=42), top=prev.every(q=>kOf(q)<kOf(r));
+    add(gain>=-8?1:gain>=-20?0:-1,top&&gain>5?`Bestes Tempo bei gleichem Puls seit 6 Wochen (${gain} s/km schneller als üblich)`:Math.abs(gain)<=8?"Tempo bei gleichem Puls wie in den letzten 6 Wochen":gain>0?`Bei gleichem Puls ${gain} s/km schneller als in den 6 Wochen davor`:`Bei gleichem Puls ${-gain} s/km langsamer als zuletzt. Müdigkeit, Wind, Wärme oder Höhenmeter können der Grund sein`); }
+  const sum=(a,b)=>runs.filter(q=>!q.hidden&&q.date<=r.date).filter(q=>{ const n=dd(r.date,q.date); return n>=a&&n<b; }).reduce((x,q)=>x+q.km,0), w7=sum(0,7), w4=sum(7,35)/4;
+  if(w7>15&&w4>5&&w7>w4*1.5) add(-1,`Viel in kurzer Zeit: ${fmtN(w7)} km in 7 Tagen, davor ${fmtN(w4)} km pro Woche`);
+  if(!pts.length) return {typ,pts:[{s:0,t:"Zu wenige Daten für eine Bewertung. Mit Puls und Originaldatei von Garmin geht mehr."}],label:"Ohne Bewertung",cls:""};
+  const bad=pts.filter(q=>q.s<0).length, mid=pts.filter(q=>!q.s).length, hot=easy&&r.hr>lim+5;
+  const [label,cls]=hot?["Zu schnell für locker","warn"]:bad>1?["Mit Luft nach oben","warn"]:bad?["Solide","" ]:mid>1||easy&&r.hr>lim?["Gut","good"]:["Sehr gut","good"];
+  const tip=hot||easy&&r.hr>lim?`Nächster lockerer Lauf: nach Puls laufen und unter ${lim} bleiben, auch wenn es sich langsam anfühlt.`:half>15?"Den ersten Kilometer bewusst 15 bis 20 s langsamer angehen.":w7>15&&w4>5&&w7>w4*1.5?"Den nächsten Lauf kürzen oder einen Ruhetag nehmen.":struct&&bad?"Die erste Belastung am langsamen Ende des Zielbereichs beginnen.":"So weitermachen.";
+  return {typ,pts,label,cls,tip,drift,half,gain,w7,w4,struct};
+}
+const lastRun=()=>runs.filter(r=>!r.hidden).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.id>a.id?1:-1))[0];
+
+/* ===================== Claude als Lauftrainer (freiwillig, eigener API-Schlüssel) =====================
+   Der Schlüssel liegt nur im Speicher dieses Geräts: nicht im Backup, nicht im Repository. */
+const AIM={"claude-sonnet-5-6":{n:"Sonnet 5.6 (schnell, günstig)",i:2,o:10},"claude-opus-5-6":{n:"Opus 5.6 (gründlicher, doppelter Preis)",i:4,o:20}};
+let ai={key:"",model:"claude-sonnet-5-6",auto:false}, reviews={}, aiBusy=new Set(), aiErr={};
+const cleanReviews=o=>Object.fromEntries(Object.entries(o&&typeof o==="object"?o:{}).filter(([k,v])=>okId(k)&&v&&typeof v.t==="string").map(([k,v])=>[k,{t:v.t.slice(0,6000),at:num(v.at),m:AIM[v.m]?v.m:"",c:num(v.c),q:(Array.isArray(v.q)?v.q:[]).filter(x=>x&&typeof x.q==="string"&&typeof x.a==="string").slice(-10).map(x=>({q:x.q.slice(0,600),a:x.a.slice(0,6000)}))}]));
+const saveAi=()=>idbSet("ai",ai), saveReviews=()=>idbSet("reviews",reviews);
+const AISYS=`Du bist ein erfahrener, freundlicher Lauftrainer und bewertest Läufe eines Hobbyläufers, der am 18. April 2027 einen Halbmarathon unter 2:10 laufen will (6:05 min/km geplant) und zusätzlich Krafttraining mit Kurzhanteln macht.
+Antworte auf Deutsch, per Du, konkret und knapp (höchstens 150 Wörter). Stütze dich nur auf die gelieferten Daten und nenne die entscheidenden Zahlen. Beachte das Gelände: „hoehe“ ist die Höhenänderung je Kilometer in Metern, langsame Kilometer bergauf sind kein Fehler. Erfinde nichts; fehlt etwas Wichtiges, sag es kurz. Die App-Auswertung ist eine Faustrechnung, du darfst ihr begründet widersprechen.
+Aufbau: ein Satz Gesamturteil, dann **Gut:**, **Verbessern:** und **Nächstes Mal:** mit je ein bis zwei kurzen Punkten. Bei Rückfragen antworte frei und kurz, ohne diesen Aufbau.
+Achte auf Erholung: Kraft und Laufen nie am selben Tag, keine Kraft direkt vor harten oder langen Läufen, keine großen Sprünge beim Umfang. Den Plan kannst du nicht selbst ändern, nur Vorschläge machen. Stelle keine Diagnosen; bei Schmerzen, Schwindel oder auffälligem Puls rate zur ärztlichen Abklärung.`;
+function aiData(r){
+  const D=details[r.id], e=evalRun(r), x=r.x||{}, f=formOn(todayS()), short=q=>({datum:q.date,km:q.km,tempo:mp(q.sec/q.km),puls:q.hr||null}), typN={...T,z:"zügig",r:"Wettkampf oder sehr hart"}, p=r.date>=PLAN0&&r.date<=PLANEND?planOn(r.date):null, t=todayS();
+  return {heute:t,lauf:{...short(r),dauer:hms(r.sec),max_puls:r.max||null,anstieg_m:x.el||(D&&D.up)||null,schritte_pro_min:x.cad||null,trainingslast_garmin:x.load||null,art:typN[e.typ],geplant:p&&p.k==="run"?`${T[p.t]} ${p.km} km: ${p.d}`:null,
+      kilometer:D?D.km.map((k,i)=>{ const at=m=>{ const q=D.d.findIndex(d=>d>=m); return D.a[q<0?D.a.length-1:q]; }; return {m:k[0],tempo:mp(k[1]/k[0]*1000),puls:k[2],hoehe:Math.round(at(i*1000+k[0])-at(i*1000))}; }):null,zweite_haelfte_hoehenbereinigt_s_pro_km:e.half??null,pulsdrift_prozent:e.drift==null?null:Math.round(e.drift*10)/10,abschnitte:D&&D.laps.length?D.laps.map(l=>({teil:LAPN[l[0]]||"Abschnitt",m:l[1],tempo:mp(l[2]/l[1]*1000),puls:l[3],max:l[4]})):null,
+      minuten_in_pulsbereichen:D?Object.fromEntries(HRZ.map((z,k)=>[`${z[2]} (${z[3]})`,Math.round(D.z[k]/6)/10])):null},
+    app_auswertung:{urteil:e.label,punkte:e.pts.map(q=>q.t)},
+    fruehere_laeufe:runs.filter(q=>!q.hidden&&q.id!==r.id&&q.date<=r.date).sort((a,b)=>a.date<b.date?1:-1).slice(0,12).map(short),
+    krafttraining_zuletzt:sorted().slice(-4).map(s=>({datum:s.date,einheit:s.wo})),
+    naechste_tage:[0,1,2,3,4,5,6].map(n=>addD(t,n)).filter(d=>d<=PLANEND).map(d=>`${fmtD(d)}: ${runsOn(d).length||kraftOn(d).length?"erledigt":planLabel(planOn(d),d)}`),
+    prognose:f&&t<RACE?{heute:hm(f.time),renntag:hm(raceForecast(f).time)}:null,
+    vorgaben:{puls_max:192,schwelle_geschaetzt:168,ruhepuls:HR_REST,tempos:PACES.map(q=>q.slice(0,3).join(", "))}};
+}
+async function aiAsk(r,q){
+  const old=reviews[r.id], msgs=[{role:"user",content:"Bewerte diesen Lauf.\n"+JSON.stringify(aiData(r))}];
+  if(q){ if(old) msgs.push({role:"assistant",content:old.t}); else msgs[0].content="Hier sind die Daten zu meinem Lauf.\n"+JSON.stringify(aiData(r))+"\n\nMeine Frage: "+q;
+    if(old){ old.q.slice(-4).forEach(x=>msgs.push({role:"user",content:x.q},{role:"assistant",content:x.a})); msgs.push({role:"user",content:q}); } }
+  const ab=new AbortController(), to=setTimeout(()=>ab.abort(),90000); let res;
+  try{ res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:ab.signal,headers:{"content-type":"application/json","x-api-key":ai.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:ai.model,max_tokens:3000,output_config:{effort:"low"},system:AISYS,messages:msgs})}); }
+  catch(e){ throw new Error(navigator.onLine===false?"Keine Internetverbindung.":"Claude ist gerade nicht erreichbar. Versuch es noch einmal."); } finally{ clearTimeout(to); }
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok){ const m=String(j.error&&j.error.message||""); throw new Error(res.status===401?"Der API-Schlüssel ist ungültig oder wurde gelöscht.":/credit|billing/i.test(m)||res.status===402?"Dein API-Guthaben reicht nicht aus. Lade es in der Claude Console auf.":res.status===403?"Der Schlüssel darf dieses Modell nicht verwenden.":res.status===429?"Limit erreicht. Warte kurz oder prüfe dein Ausgabenlimit in der Claude Console.":res.status>=500?"Claude ist gerade überlastet. Versuch es in ein paar Minuten noch einmal.":"Claude meldet einen Fehler: "+m.slice(0,160)); }
+  const t=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim(); if(!t) throw new Error(j.stop_reason==="refusal"?"Claude hat diese Anfrage abgelehnt.":"Es kam keine Antwort. Versuch es noch einmal.");
+  const u=j.usage||{}, c=((u.input_tokens||0)*AIM[ai.model].i+(u.output_tokens||0)*AIM[ai.model].o)/1e6;
+  return {t:t+(j.stop_reason==="max_tokens"?" …":""),c};
+}
+async function aiRun(id,q){
+  const r=runs.find(x=>x.id===id); if(!r||!ai.key||aiBusy.has(id)) return; aiBusy.add(id); delete aiErr[id]; evalRefresh();
+  try{ const a=await aiAsk(r,q), o=reviews[id];
+    if(q&&o){ o.q.push({q,a:a.t}); o.c=(o.c||0)+a.c; } else reviews[id]={t:q?"Frage: "+q+"\n\n"+a.t:a.t,at:Date.now(),m:ai.model,c:a.c,q:[]};
+    await saveReviews(); meta.changedSinceBackup=true; await persist(); }
+  catch(e){ aiErr[id]=e.message||String(e); } aiBusy.delete(id); evalRefresh();
+}
+const aiMd=t=>{ let l=false; return esc(t).replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>").split(/\n+/).map(s=>{ const m=s.match(/^\s*[-•*]\s+(.*)/); let o=""; if(m){ if(!l){ o="<ul>"; l=true; } return o+`<li>${m[1]}</li>`; } if(l){ o="</ul>"; l=false; } return o+`<p>${s.replace(/^#+\s*/,"")}</p>`; }).join("")+(l?"</ul>":""); };
+const cent=c=>c?`ca. ${(c*100).toLocaleString("de-AT",{maximumFractionDigits:1,minimumFractionDigits:1})} US-Cent`:"";
+function evalHtml(r,home){
+  const e=evalRun(r), v=reviews[r.id], b=aiBusy.has(r.id);
+  let h=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${home?"Letzter Lauf":"Bewertung"}</h2><span class="pill ${e.cls}">${e.label}</span></div>${home?`<div class="small t2" style="margin:4px 0">${fmtD(r.date)} · ${fmtN(r.km)} km · ${fmtP(r.sec,r.km)}${r.hr?` · Ø Puls ${Math.round(r.hr)}`:""}</div>`:""}
+    <ul class="evl">${e.pts.map(q=>`<li class="${q.s>0?"g":q.s<0?"b":"m"}"><span aria-label="${q.s>0?"gut":q.s<0?"verbessern":"neutral"}">${q.s>0?"✓":q.s<0?"!":"•"}</span>${q.t}</li>`).join("")}</ul>${e.tip?`<div class="small"><b>Nächstes Mal:</b> ${e.tip}</div>`:""}`;
+  if(v) h+=`<div class="aib"><div class="small muted">Claude · ${new Date(v.at).toLocaleDateString("de-AT")}${v.c?" · "+cent(v.c):""}</div>${aiMd(v.t)}${v.q.map(x=>`<div class="aiq">${esc(x.q)}</div>${aiMd(x.a)}`).join("")}</div>`;
+  if(aiErr[r.id]) h+=`<div class="small" style="margin-top:8px"><span class="pill warn">Nicht geklappt</span> ${esc(aiErr[r.id])}</div>`;
+  if(b) h+=`<div class="small t2" style="margin-top:10px" role="status">Claude sieht sich den Lauf an …</div>`;
+  else if(ai.key) h+=`<div class="row" style="margin-top:10px">${v?"":`<button class="sm primary" data-air="${esc(r.id)}">Von Claude bewerten lassen</button>`}</div><form class="row aif" data-aiq="${esc(r.id)}" style="margin-top:8px;flex-wrap:nowrap"><input class="grow" style="min-width:0" maxlength="500" placeholder="Frage zu diesem Lauf" aria-label="Frage zu diesem Lauf"><button class="sm">Fragen</button></form>${v?`<button class="sm ghost" data-air="${esc(r.id)}" style="margin-top:6px">Neu bewerten</button>`:""}`;
+  h+=`<div style="margin-top:${ai.key?6:10}px"><button class="sm${ai.key?" ghost":""}" data-aicopy="${esc(r.id)}">Für Claude kopieren</button></div>`;
+  if(home) h+=`<div style="margin-top:10px"><a class="small" href="#lauf/${esc(r.id)}">Karte &amp; Verläufe ›</a>${ai.key?"":` · <a class="small" href="#laufen">Claude als Trainer einrichten ›</a>`}</div>`;
+  return h;
+}
+function evalRefresh(){
+  const r=lastRun(), el=$("#lastRun"), typing=x=>x&&x.contains(document.activeElement)&&document.activeElement.value; if(!typing(el)){ const show=r&&dd(todayS(),r.date)<=14; el.style.display=show?"":"none"; el.innerHTML=show?evalHtml(r,true):""; }
+  const d=$("#runEval"); if(d&&!typing(d)){ const q=runs.find(x=>x.id===d.dataset.id); if(q) d.innerHTML=evalHtml(q,false); }
+  const s=$("#aiState"); if(s){ s.innerHTML=ai.key?`<span class="pill good">Schlüssel gespeichert</span> endet auf …${esc(ai.key.slice(-4))}`:"Kein Schlüssel hinterlegt"; $("#aiDel").style.display=ai.key?"":"none"; $("#aiModel").value=ai.model; $("#aiAuto").checked=ai.auto; }
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-air]"); if(b) aiRun(b.dataset.air); const c=e.target.closest("[data-aicopy]"); if(c) aiCopy(c.dataset.aicopy); });
+/* Ohne API-Schlüssel: Anweisung und Laufdaten kopieren und selbst in der Claude-App einfügen */
+async function aiCopy(id){ const r=runs.find(x=>x.id===id); if(!r) return;
+  try{ await navigator.clipboard.writeText(AISYS+"\n\nBewerte diesen Lauf. Die Daten stammen aus meiner Trainings-App:\n"+JSON.stringify(aiData(r))); toast("Kopiert ✓ Jetzt in der Claude-App einfügen"); }catch(e){ toast("Kopieren nicht möglich"); } }
+document.addEventListener("submit",e=>{ const f=e.target.closest("[data-aiq]"); if(!f) return; e.preventDefault(); const i=f.querySelector("input"), q=i.value.trim(); if(!q) return; i.value=""; i.blur(); aiRun(f.dataset.aiq,q); });
+$("#aiModel").innerHTML=Object.entries(AIM).map(([k,m])=>`<option value="${k}">${m.n}</option>`).join("");
+$("#aiModel").onchange=e=>{ ai.model=e.target.value; saveAi(); }; $("#aiAuto").onchange=e=>{ ai.auto=e.target.checked; saveAi(); };
+$("#aiDel").onclick=async()=>{ ai.key=""; await saveAi(); evalRefresh(); toast("Schlüssel gelöscht"); };
+$("#aiForm").addEventListener("submit",async e=>{ e.preventDefault(); const k=$("#aiKey").value.replace(/\s/g,""); if(!/^sk-ant-/.test(k)){ toast("Ein Claude-API-Schlüssel beginnt mit sk-ant-"); return; }
+  $("#aiKey").value=""; $("#aiKey").blur(); ai.key=k; await saveAi(); evalRefresh(); let m="Gespeichert ✓";
+  try{ const r=await fetch("https://api.anthropic.com/v1/models?limit=1",{headers:{"x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"}}); m=r.ok?"Schlüssel funktioniert ✓":r.status===401?"Schlüssel gespeichert, aber Claude lehnt ihn ab. Bitte prüfen.":m; }catch(x){} toast(m); });
+/* Nach dem Einfügen: neuesten Lauf bewerten */
+function afterImport(before){ const r=lastRun(); if(!r||r.id===before) return; if(ai.auto&&ai.key&&!reviews[r.id]&&dd(todayS(),r.date)<=7) aiRun(r.id); }
 
 /* ===================== Import: Backup, Übergabedatei, Garmin ===================== */
 const isDay=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s), okId=s=>typeof s==="string"&&/^[\w-]{1,80}$/.test(s), num=v=>{ const n=Number(v); return isFinite(n)&&n>0?n:0; };
@@ -1042,6 +1173,7 @@ async function importText(text,how,files){
     }
   }
   if(isBk&&o.details){ const c=cleanDetails(o.details); details=how==="replace"?c:{...c,...details}; await saveDetails(); }
+  if(isBk&&o.reviews){ const c=cleanReviews(o.reviews); reviews=how==="replace"?c:{...c,...reviews}; await saveReviews().catch(()=>{}); }
   if(zips.length){ const ok=new Set(); let bad=0, why=""; for(const z of zips){ try{ const k=await addFit(z.buf,z.name); k.forEach(i=>ok.add(i)); } catch(e){ bad++; why=(e&&e.message)||""; } }
     const n=ok.size; if(n) await saveDetails(); msg+=`${msg?" ":""}Karte und Verläufe für ${n} ${n===1?"Lauf":"Läufe"} gespeichert.`+(bad?` ${bad} ${bad===1?"Datei war":"Dateien waren"} nicht lesbar${why?` (${why})`:""}.`:""); if(!n&&onlyFiles) throw new Error(bad?`Datei nicht lesbar${why?": "+why:""}`:"Zu dieser Datei gibt es keinen passenden Lauf in der Liste"); }
   if(note&&!isBk) msg+=`${msg?" ":""}Aber ohne Karten: ${note}.`;
@@ -1050,7 +1182,7 @@ async function importText(text,how,files){
   return msg;
 }
 async function runImport(getText,el,how){
-  try{ const m=await importText(await getText(),how); el.innerHTML=`<span class="pill good">✓ Fertig</span> ${esc(m)}`; }
+  try{ const last=(lastRun()||{}).id, m=await importText(await getText(),how); afterImport(last); el.innerHTML=`<span class="pill good">✓ Fertig</span> ${esc(m)}`; }
   catch(err){ el.innerHTML=`<span class="pill warn">Nicht übernommen</span> ${esc(err&&err.name==="NotAllowedError"?"Bitte das Einfügen erlauben.":(err&&err.message)||err)}`; }
 }
 let impMode="merge";
@@ -1561,7 +1693,7 @@ function renderAll(){
   if(firstRender){ firstRender=false; newForm(todayS()); }
   else if(!form.editId && !Object.values(form.data).some(a=>a.some(s=>s.r||s.kg))) { const ex=sessions.find(x=>x.date===form.date&&x.wo===form.wo); if(ex) loadEdit(ex); else { buildEmpty(); renderLog(); } }
   else renderLog();
-  renderCal(); renderToday(); renderRuns(); renderForecast(); renderHist(); renderPlan(); renderNext();
+  renderCal(); renderToday(); renderRuns(); evalRefresh(); renderForecast(); renderHist(); renderPlan(); renderNext();
   if($("#v-fortschritt").classList.contains("on")) renderStats();
   if($("#v-lauf").classList.contains("on")) renderRun((location.hash.split("/")[1])||"");
 }
